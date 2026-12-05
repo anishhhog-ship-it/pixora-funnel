@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSalesSession, salesDb, databaseFailure, boundedText, isUuid } from '@/services/salesServer';
+import { findAuthUserByEmail, generateClientPassword, isPrivilegedAccount } from '@/services/clientAccountService';
 import { CustomerHandoverPackage } from '@/types/sales';
 import { DEFAULT_PRICING_PLAN_SLUG, getPricingPlan, resolvePricingPlanSlug } from '@/config/pricing';
 
@@ -355,23 +356,32 @@ export async function POST(req: NextRequest) {
     if (demoId) {
       await db.from('sales_demos').update({
         status: 'converted',
+        expires_at: null,
         updated_at: now.toISOString(),
       }).eq('id', demoId);
     }
 
     // Provision Client Auth User Credentials
-    const customerPassword = boundedText(body.customerPassword, 120) || 'Client@1234';
+    // SECURITY: an existing account's password is never changed here (that
+    // would let any salesperson take over any account by typing its email).
+    // Staff/admin accounts are never linked as business owners.
+    const requestedPassword = boundedText(body.customerPassword, 120);
+    let customerPassword: string | null = requestedPassword && requestedPassword.length >= 8
+      ? requestedPassword
+      : generateClientPassword();
+    let accountNotice: string | null = null;
     let authUserId: string | null = null;
+    let profileId: string | null = null;
     try {
-      const { data: userList } = await db.auth.admin.listUsers();
-      const existingUser = userList?.users?.find((u: any) => u.email?.toLowerCase().trim() === customerEmail);
+      const existingUser = await findAuthUserByEmail(db, customerEmail);
       if (existingUser) {
-        authUserId = existingUser.id;
-        await db.auth.admin.updateUserById(authUserId, {
-          password: customerPassword,
-          email_confirm: true,
-          user_metadata: { full_name: customerName, role: 'business_owner' },
-        });
+        customerPassword = null;
+        if (await isPrivilegedAccount(db, existingUser.id, existingUser.email)) {
+          accountNotice = 'This email belongs to a Pixora staff/admin account, so no client login was linked. Use a different customer email.';
+        } else {
+          authUserId = existingUser.id;
+          accountNotice = 'This customer already has a Pixora login. Their password was not changed.';
+        }
       } else {
         const { data: newUser } = await db.auth.admin.createUser({
           email: customerEmail,
@@ -383,22 +393,26 @@ export async function POST(req: NextRequest) {
       }
 
       if (authUserId) {
-        await db.from('profiles').upsert({
-          id: authUserId,
-          auth_user_id: authUserId,
-          email: customerEmail,
-          full_name: customerName,
-          role: 'business_owner',
-          updated_at: now.toISOString(),
-        }, { onConflict: 'id' });
+        const { data: prof } = await db.from('profiles').select('id').eq('auth_user_id', authUserId).limit(1).maybeSingle();
+        if (prof?.id) {
+          profileId = prof.id;
+        } else {
+          const { data: newProf } = await db.from('profiles').insert({
+            auth_user_id: authUserId,
+            email: customerEmail,
+            full_name: customerName,
+            role: 'business_owner',
+            updated_at: now.toISOString(),
+          }).select('id').maybeSingle();
+          if (newProf?.id) profileId = newProf.id;
+        }
       }
     } catch (authErr) {
       console.warn('Unable to auto-provision client auth user:', authErr);
     }
 
     // Activate Business Tenant & Funnel
-    await db.from('businesses').update({
-      owner_id: authUserId || undefined,
+    const businessUpdatePayload: Record<string, any> = {
       email: customerEmail,
       status: 'active',
       plan_status: 'active',
@@ -407,7 +421,17 @@ export async function POST(req: NextRequest) {
       ...(targetAddress ? { address: targetAddress } : {}),
       ...(targetCity ? { city: targetCity } : {}),
       ...(targetPhone ? { phone: targetPhone } : {}),
-    }).eq('id', businessId);
+    };
+    if (profileId) {
+      businessUpdatePayload.owner_id = profileId;
+    }
+
+    const { error: bizUpdateErr } = await db.from('businesses').update(businessUpdatePayload).eq('id', businessId);
+    if (bizUpdateErr) {
+      console.warn('Business update with owner_id failed, retrying without owner_id to guarantee activation:', bizUpdateErr);
+      delete businessUpdatePayload.owner_id;
+      await db.from('businesses').update(businessUpdatePayload).eq('id', businessId);
+    }
 
     // Sync address back to prospects if prospect record was missing it
     if (targetAddress || targetCity || targetPhone) {
@@ -488,8 +512,9 @@ export async function POST(req: NextRequest) {
       expiresAt,
        nfcOrdered: authoritativePlan.includes_nfc,
       nfcAssetType: authoritativePlan.includes_nfc ? 'Card + Stand' : undefined,
-      initialPassword: customerPassword,
-      whatsappMessageTemplate: `Hello ${customerName}! Welcome to Pixora Funnel.\nYour account for ${prospectData.business_name} has been activated!\n\nSign in to your Dashboard:\n🔗 ${APP_URL}/login\n📧 Email: ${customerEmail}\n🔑 Password: ${customerPassword}\n\nLive Customer Review Funnel:\n🔗 ${APP_URL}/f/${businessSlug}\n\nYou can change your password anytime in your Profile & Security section!`,
+      initialPassword: customerPassword || undefined,
+      accountNotice: accountNotice || undefined,
+      whatsappMessageTemplate: `Hello ${customerName}! Welcome to Pixora Funnel.\nYour account for ${prospectData.business_name} has been activated!\n\nSign in to your Dashboard:\n🔗 ${APP_URL}/login\n📧 Email: ${customerEmail}\n${customerPassword ? `🔑 Password: ${customerPassword}` : '🔑 Use your existing Pixora password'}\n\nLive Customer Review Funnel:\n🔗 ${APP_URL}/f/${businessSlug}\n\nPlease change your password after your first sign-in from Profile & Security.`,
       activationStatus: 'active',
       paymentStatus: 'VERIFIED',
       orderNo,

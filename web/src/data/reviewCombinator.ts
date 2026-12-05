@@ -1,3 +1,5 @@
+import { usesUniversalCategory } from '@/config/businessCategories';
+import { resolveFamily, universalReviews } from '@/config/universalCategories';
 export const REVIEW_FRAGMENTS = {
   openings: [
     "I had an absolutely wonderful experience at {biz}.",
@@ -630,6 +632,13 @@ export function generateCombinatorialReviews(
   const isSports = normCat.includes('sport') || normCat.includes('bat') || normCat.includes('tennis') || normCat.includes('cricket') || normCat.includes('racket');
   const isKitchen = normCat.includes('kitchen') || normCat.includes('cookware') || normCat.includes('utensil') || normCat.includes('crockery') || normCat.includes('homeware');
   const isPerfumes = normCat.includes('perfume') || normCat.includes('fragrance') || normCat.includes('attar') || normCat.includes('oud') || normCat.includes('scent') || normCat.includes('cologne') || normCat.includes('parfum');
+
+  // Types outside the built-in list get reviews written for their own kind of business.
+  const ownFamily = usesUniversalCategory(category) && Boolean(resolveFamily(category));
+  if (ownFamily || (!isSports && !isKitchen && !isPerfumes && usesUniversalCategory(category))) {
+    const universal = universalReviews(Math.max(count, 1), businessName, category || '', highlight || '', excludeReviews);
+    return rankReviewsByKeyword(universal, highlight, excludeReviews).slice(0, count);
+  }
 
   const fragments = isSports
     ? CATEGORY_COMBINATOR_FRAGMENTS.sports

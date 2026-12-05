@@ -220,7 +220,7 @@ export default function PaymentGatewayModal({
         particleCount: 90,
         spread: 75,
         origin: { y: 0.6 },
-        colors: ['#22c55e', '#3b82f6', '#f59e0b', '#8b5cf6'],
+        colors: ['#22c55e', '#00AD5C', '#f59e0b', '#ADDD6B'],
       });
     } catch {}
 

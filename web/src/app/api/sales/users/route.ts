@@ -1,77 +1,87 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSalesSession, salesDb, databaseFailure, boundedText, isUuid } from '@/services/salesServer';
+import {
+  canResetExistingClient,
+  findAuthUserByEmail,
+  salesCanManageBusiness,
+} from '@/services/clientAccountService';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://funnel.pixoraautomations.com';
 
 /**
  * POST /api/sales/users
- * Enables sales staff to generate or reset a client user account with email & password,
- * and link the account to the client's business tenant.
+ * Lets sales staff generate or reset the login for a client of a business they
+ * are responsible for, and link that login to the business.
+ *
+ * SECURITY rules (server-enforced):
+ * - businessId is required; salespeople may only use businesses they demoed or sold.
+ * - Never resets the password of an admin/staff account or of a user linked to
+ *   a different business.
+ * - Only admins/sales managers may hand a business that already has a different
+ *   owner to a new login.
  */
 export async function POST(req: NextRequest) {
   const access = await requireSalesSession(req);
   if ('response' in access) return access.response;
+  const { session } = access;
 
   try {
     const body = await req.json();
     const email = boundedText(body.email, 320)?.toLowerCase().trim();
     const password = boundedText(body.password, 120);
     const fullName = boundedText(body.fullName, 160) || 'Business Owner';
-    const businessId = body.businessId;
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
 
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ success: false, error: 'Valid client email address is required' }, { status: 400 });
     }
-
-    if (!password || password.length < 6) {
-      return NextResponse.json({ success: false, error: 'Password must be at least 6 characters' }, { status: 400 });
+    if (!password || password.length < 8) {
+      return NextResponse.json({ success: false, error: 'Password must be at least 8 characters' }, { status: 400 });
     }
-
-    if (businessId && !isUuid(businessId)) {
-      return NextResponse.json({ success: false, error: 'Invalid business ID' }, { status: 400 });
+    if (!businessId || !isUuid(businessId)) {
+      return NextResponse.json({ success: false, error: 'A valid business is required' }, { status: 400 });
     }
 
     const db = salesDb();
 
-    // 1. Check if user already exists in auth.users
-    let authUserId: string;
-    const { data: userList, error: listErr } = await db.auth.admin.listUsers();
-    if (listErr) {
-      console.error('Failed to list auth users:', listErr);
-      return databaseFailure('Unable to inspect user directory');
+    const { data: biz, error: bizErr } = await db
+      .from('businesses')
+      .select('id,slug,owner_id,plan_status')
+      .eq('id', businessId)
+      .maybeSingle();
+    if (bizErr) return databaseFailure('Unable to load business');
+    if (!biz) return NextResponse.json({ success: false, error: 'Business not found' }, { status: 404 });
+
+    if (!(await salesCanManageBusiness(db, session, businessId))) {
+      return NextResponse.json({ success: false, error: 'You can only create logins for businesses you demoed or sold.' }, { status: 403 });
     }
 
-    const existingUser = userList?.users?.find(
-      (u: any) => u.email?.toLowerCase().trim() === email
-    );
+    // 1. Find or create the auth user, refusing unsafe password resets.
+    let authUserId: string;
+    const existingUser = await findAuthUserByEmail(db, email);
 
     if (existingUser) {
+      const decision = await canResetExistingClient(db, existingUser, businessId);
+      if (!decision.allowed) {
+        return NextResponse.json({ success: false, error: decision.reason }, { status: 409 });
+      }
       authUserId = existingUser.id;
-      // Update password for existing user
       const { error: updateErr } = await db.auth.admin.updateUserById(authUserId, {
         password,
         email_confirm: true,
-        user_metadata: {
-          full_name: fullName,
-          role: 'business_owner',
-        },
+        user_metadata: { full_name: fullName, role: 'business_owner' },
       });
       if (updateErr) {
         console.error('Failed to update client password:', updateErr);
         return databaseFailure('Failed to update user password');
       }
     } else {
-      // Create new user in auth.users
       const { data: newUser, error: createErr } = await db.auth.admin.createUser({
         email,
         password,
         email_confirm: true,
-        user_metadata: {
-          full_name: fullName,
-          role: 'business_owner',
-        },
+        user_metadata: { full_name: fullName, role: 'business_owner' },
       });
-
       if (createErr || !newUser.user) {
         console.error('Failed to create auth user:', createErr);
         return databaseFailure(createErr?.message || 'Failed to generate user account');
@@ -79,112 +89,66 @@ export async function POST(req: NextRequest) {
       authUserId = newUser.user.id;
     }
 
-    // 2. Ensure public.profiles has the user
-    try {
-      await db.from('profiles').upsert(
-        {
-          id: authUserId,
-          auth_user_id: authUserId,
-          email,
-          full_name: fullName,
-          role: 'business_owner',
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'id' }
-      );
-    } catch (e) {
-      console.warn('Profiles upsert warning:', e);
+    // Business already owned by someone else: only managers/admins may reassign.
+    const ownerIds = new Set<string>([authUserId]);
+    const { data: ownProfiles } = await db.from('profiles').select('id').eq('auth_user_id', authUserId);
+    for (const p of ownProfiles || []) if (p?.id) ownerIds.add(p.id);
+    if (biz.owner_id && !ownerIds.has(biz.owner_id) && session.role === 'salesperson') {
+      return NextResponse.json({
+        success: false,
+        error: 'This business already has an owner login. Ask a sales manager to change it.',
+      }, { status: 403 });
     }
 
-    // 3. Link business to user if businessId is supplied or found by email
-    let businessSlug = '';
-    let targetBusinessId = businessId;
+    // 2. Link business to user. Activation only follows a verified payment.
+    const { data: paidOrder } = await db
+      .from('sales_orders')
+      .select('id')
+      .eq('business_id', businessId)
+      .eq('payment_status', 'VERIFIED')
+      .limit(1)
+      .maybeSingle();
+    const canActivate = biz.plan_status === 'active' || Boolean(paidOrder);
 
-    if (!targetBusinessId) {
-      // Auto-resolve business by matching email
-      const { data: matchedBiz } = await db
-        .from('businesses')
-        .select('id,slug')
-        .ilike('email', email)
-        .order('created_at', { ascending: false })
-        .maybeSingle();
-
-      if (matchedBiz) {
-        targetBusinessId = matchedBiz.id;
-        businessSlug = matchedBiz.slug;
-      }
+    const { error: linkErr } = await db.from('businesses').update({
+      owner_id: authUserId,
+      email,
+      ...(canActivate ? { status: 'active', plan_status: 'active', trial_expires_at: null } : {}),
+      updated_at: new Date().toISOString(),
+    }).eq('id', businessId);
+    if (linkErr) {
+      console.error('Failed to link business owner:', linkErr);
+      return databaseFailure('Failed to link the login to this business');
     }
 
-    if (targetBusinessId) {
-      const { data: biz } = await db
-        .from('businesses')
-        .select('id,slug,plan_status,trial_expires_at')
-        .eq('id', targetBusinessId)
-        .maybeSingle();
+    const { error: memberErr } = await db.from('business_members').upsert(
+      { business_id: businessId, user_id: authUserId, role: 'owner', updated_at: new Date().toISOString() },
+      { onConflict: 'business_id,user_id' },
+    );
+    if (memberErr) console.warn('business_members upsert warning:', memberErr.message);
 
-      businessSlug = biz?.slug || businessSlug;
+    await db.from('sales_orders').update({ customer_id: authUserId }).eq('business_id', businessId);
 
-      const { data: paidOrder } = await db
-        .from('sales_orders')
-        .select('id')
-        .eq('business_id', targetBusinessId)
-        .eq('payment_status', 'VERIFIED')
-        .limit(1)
-        .maybeSingle();
-      const canActivate = biz?.plan_status === 'active' || Boolean(paidOrder);
-
-      await db.from('businesses').update({
-        owner_id: authUserId,
-        email,
-        ...(canActivate ? { status: 'active', plan_status: 'active', trial_expires_at: null } : {}),
-        updated_at: new Date().toISOString(),
-      }).eq('id', targetBusinessId);
-
-      try {
-        await db.from('business_members').upsert(
-          {
-            business_id: targetBusinessId,
-            user_id: authUserId,
-            role: 'owner',
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'business_id,user_id' }
-        );
-      } catch (e) {
-        console.warn('business_members upsert warning:', e);
-      }
-
-      // Link any orders for this business or email to this auth user
-      try {
-        await db
-          .from('sales_orders')
-          .update({ customer_id: authUserId })
-          .eq('business_id', targetBusinessId);
-      } catch {}
-    }
-
-    // 4. Record sales audit log
-    try {
-      await db.from('sales_audit_logs').insert({
-        staff_id: access.session.staffId,
-        staff_email: access.session.email,
-        action: 'CLIENT_CREDENTIALS_GENERATED',
-        target_type: 'auth_users',
-        target_id: authUserId,
-        details: { email, businessId, businessSlug },
-      });
-    } catch {}
+    // 3. Audit log (never logs the password).
+    await db.from('sales_audit_logs').insert({
+      staff_id: session.staffId,
+      staff_email: session.email,
+      action: existingUser ? 'CLIENT_PASSWORD_RESET' : 'CLIENT_CREDENTIALS_GENERATED',
+      target_type: 'auth_users',
+      target_id: authUserId,
+      details: { email, businessId, businessSlug: biz.slug },
+    });
 
     return NextResponse.json({
       success: true,
-      message: 'Client credentials generated successfully',
+      message: existingUser ? 'Client password reset' : 'Client login created',
       credentials: {
         email,
         password,
         loginUrl: `${APP_URL}/login`,
         authUserId,
         businessId,
-        businessSlug,
+        businessSlug: biz.slug,
       },
     });
   } catch (err: any) {

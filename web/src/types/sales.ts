@@ -232,4 +232,6 @@ export interface CustomerHandoverPackage {
   paymentStatus?: PaymentStatus;
   orderNo?: string;
   initialPassword?: string;
+  /** Shown to sales staff when an existing login was linked or refused. */
+  accountNotice?: string;
 }

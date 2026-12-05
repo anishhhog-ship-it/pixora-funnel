@@ -17,6 +17,7 @@ import {
   Sparkles,
   MessageSquare
 } from 'lucide-react';
+import { readableError } from '@/lib/readableError';
 
 export default function AdminSupportPage() {
   const [tickets, setTickets] = useState<any[]>([]);
@@ -77,7 +78,7 @@ export default function AdminSupportPage() {
       }
     } catch (err) {
       console.error('Failed to reply to ticket:', err);
-      setActionError(err instanceof Error ? err.message : 'Failed to send ticket reply.');
+      setActionError(readableError(err, 'Failed to send ticket reply.'));
     } finally {
       setIsSendingReply(false);
     }
@@ -108,7 +109,7 @@ export default function AdminSupportPage() {
       }
     } catch (err) {
       console.error('Failed to broadcast notification:', err);
-      setActionError(err instanceof Error ? err.message : 'Failed to broadcast notification.');
+      setActionError(readableError(err, 'Failed to broadcast notification.'));
     } finally {
       setIsSendingBroadcast(false);
     }
@@ -119,7 +120,7 @@ export default function AdminSupportPage() {
       <div className="flex flex-col sm:flex-row justify-between sm:items-end gap-4">
         <div>
           <h1 className="text-[28px] font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            Support &amp; Client Communication
+            Support
           </h1>
           <p className="text-[15px] text-slate-500 mt-1">
             Respond to client support tickets and broadcast live announcements to all client dashboards.

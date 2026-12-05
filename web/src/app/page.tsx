@@ -1,48 +1,38 @@
 /**
- * Landing Page — Server Component
- *
- * IMPORTANT: This file must remain a Server Component (no 'use client').
- * The SEO metadata export in layout.tsx only applies when the page is server-rendered.
- * Client interactivity is handled inside child components.
+ * Home page — Server Component, rendered to static HTML and refreshed hourly
+ * so prices and headline numbers follow what the admin has configured.
  */
+import type { Metadata } from 'next';
+import SeoSchema from '@/components/SeoSchema';
+import HomeLanding from '@/components/home/HomeLanding';
+import { getPublicPlans, getPublicStats } from '@/services/publicSiteService';
 
-import type { Metadata } from "next";
-import SeoSchema from "@/components/SeoSchema";
-import LandingPageWrapper from "@/components/LandingPageWrapper";
+const BASE_URL = 'https://funnel.pixoraautomations.com';
 
-const BASE_URL = "https://funnel.pixoraautomations.com";
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: "Pixora Funnel – Review Funnels for Restaurants & Local Businesses",
+  title: 'Pixora Funnel – QR and NFC Google Review Pages for Local Businesses',
   description:
-    "Give your restaurant, café, salon, or clinic a branded QR and NFC review journey with Pixora Funnel's customer feedback tools, menus, and follow-up workflows.",
-  alternates: {
-    canonical: BASE_URL,
-  },
+    'Turn every visit into a Google review. Pixora Funnel gives restaurants, cafés, salons and clinics a branded QR and NFC review page. Free preview, one-time payment.',
+  alternates: { canonical: BASE_URL },
   openGraph: {
-    title: "Pixora Funnel – Branded Review Funnels for Local Businesses",
-    description:
-      "Smart QR codes and NFC taps help local businesses create a clear customer feedback and Google review handoff. Explore the configured plans and trial.",
+    title: 'Pixora Funnel – Turn every visit into a Google review',
+    description: 'Branded QR and NFC review pages for local businesses in India. Free preview, pay once to go live.',
     url: BASE_URL,
-    images: [
-      {
-        url: "/og-image.png",
-        width: 1200,
-        height: 630,
-        alt: "Pixora Funnel dashboard showing review funnel for restaurants",
-      },
-    ],
+    images: [{ url: '/og-image.png?v=2', width: 1200, height: 630, alt: 'Pixora Funnel review page' }],
   },
 };
 
-export default function HomePage() {
+export default async function HomePage() {
+  const [plans, stats] = await Promise.all([getPublicPlans(), getPublicStats()]);
+  const softwarePriceInr = plans.lifetime_software.priceInr;
+  const nfcPriceInr = plans.lifetime_software_nfc.priceInr;
+
   return (
     <>
-      {/* Inject all JSON-LD structured data schemas */}
-      <SeoSchema />
-
-      {/* All interactive client-side landing page components */}
-      <LandingPageWrapper />
+      <SeoSchema softwarePriceInr={softwarePriceInr} nfcPriceInr={nfcPriceInr} />
+      <HomeLanding stats={stats} softwarePriceInr={softwarePriceInr} nfcPriceInr={nfcPriceInr} />
     </>
   );
 }

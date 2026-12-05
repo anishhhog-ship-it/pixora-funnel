@@ -14,7 +14,7 @@ export default function HomeScreen() {
 
   if (status === 'loading') return <LoadingState />;
   if (status === 'error') return <ErrorState message={error || 'The business workspace could not be loaded.'} onRetry={() => void refresh()} />;
-  if (status === 'empty' || !workspace) return <EmptyState icon={<UsersRound color={colors.blue} size={27} />} title="No business workspace linked" description="Sign in with the Pixora customer account created during onboarding. A workspace will appear here once it is linked." actionLabel="Try again" onAction={() => void refresh()} />;
+  if (status === 'empty' || !workspace) return <EmptyState icon={<UsersRound color={colors.blue} size={27} />} title="Set up your business" description="Connect your Google listing and get your review page and QR code in about a minute. It is free to build and check." actionLabel="Set up my business" onAction={() => router.push('/setup')} />;
 
   const { business, activities } = workspace;
   const connection = business.googleConnection;
@@ -57,32 +57,32 @@ function QuickAction({ label, icon, onPress }: { label: string; icon: ReactNode;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  decorativeOrb: { position: 'absolute', right: -50, top: 82, width: 190, height: 190, borderRadius: 95, backgroundColor: '#F0F7FF', opacity: 0.8 },
+  decorativeOrb: { position: 'absolute', right: -50, top: 82, width: 190, height: 190, borderRadius: 95, backgroundColor: '#ECFBDD', opacity: 0.8 },
   header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  brandName: { color: colors.ink, fontSize: 18, fontWeight: '900' },
+  brandName: { color: colors.ink, fontSize: 18, fontWeight: '700' },
   brandAccent: { color: colors.blue },
   greeting: { color: colors.body, fontSize: 12, marginTop: 2 },
   scroll: { flex: 1 },
   scrollInner: { paddingHorizontal: 20, paddingTop: 7 },
-  welcome: { color: colors.ink, fontSize: 25, fontWeight: '900', lineHeight: 32, maxWidth: 330, marginBottom: 18 },
+  welcome: { color: colors.ink, fontSize: 25, fontWeight: '700', lineHeight: 32, maxWidth: 330, marginBottom: 18 },
   welcomeAccent: { color: colors.blue },
   googleCard: { marginBottom: 24 },
   googleTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 17 },
   googleIcon: { width: 47, height: 47, borderRadius: 15, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
-  googleG: { color: '#4285F4', fontSize: 28, fontWeight: '900' },
+  googleG: { color: '#4285F4', fontSize: 28, fontWeight: '700' },
   googleCopy: { flex: 1 },
-  cardTitle: { color: colors.ink, fontSize: 16, fontWeight: '900', lineHeight: 21 },
+  cardTitle: { color: colors.ink, fontSize: 16, fontWeight: '700', lineHeight: 21 },
   cardBody: { color: colors.body, fontSize: 13, lineHeight: 19, marginTop: 4 },
   connectionMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   refreshLink: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  refreshLinkText: { color: colors.blue, fontSize: 12, fontWeight: '800' },
+  refreshLinkText: { color: colors.blue, fontSize: 12, fontWeight: '600' },
   googleLink: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 6 },
-  googleLinkText: { color: colors.blue, fontSize: 13, fontWeight: '800' },
+  googleLinkText: { color: colors.blue, fontSize: 13, fontWeight: '600' },
   actionsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 11, marginBottom: 24 },
   quickAction: { width: '47.5%', minHeight: 98, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', ...shadow },
   quickIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: colors.blueSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-  quickLabel: { color: colors.ink, fontSize: 12, fontWeight: '800' },
+  quickLabel: { color: colors.ink, fontSize: 12, fontWeight: '600' },
   funnelCard: { marginBottom: 24, paddingBottom: 12 },
   funnelText: { paddingRight: 85 },
   funnelVisual: { position: 'absolute', right: 20, top: 37, width: 72, height: 102, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.blueSoft, borderRadius: 20 },
@@ -90,14 +90,14 @@ const styles = StyleSheet.create({
   phoneNotch: { position: 'absolute', top: 3, width: 20, height: 5, borderRadius: 4, backgroundColor: colors.navy },
   mockLine: { width: 28, height: 3, borderRadius: 2, backgroundColor: colors.border },
   manageLink: { minHeight: 44, borderRadius: 13, backgroundColor: colors.blueSoft, marginTop: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3 },
-  manageLinkText: { color: colors.blue, fontSize: 13, fontWeight: '900' },
+  manageLinkText: { color: colors.blue, fontSize: 13, fontWeight: '700' },
   activityEmpty: { marginBottom: 20 },
-  activityEmptyTitle: { color: colors.ink, fontSize: 14, fontWeight: '900' },
+  activityEmptyTitle: { color: colors.ink, fontSize: 14, fontWeight: '700' },
   activityList: { backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 15, borderWidth: 1, borderColor: colors.border },
   activityRow: { minHeight: 63, flexDirection: 'row', alignItems: 'center', gap: 11, borderBottomWidth: 1, borderBottomColor: colors.border },
   activityDot: { width: 34, height: 34, borderRadius: 12, backgroundColor: colors.blueSoft, alignItems: 'center', justifyContent: 'center' },
   activityCopy: { flex: 1 },
-  activityTitle: { color: colors.ink, fontSize: 13, fontWeight: '800' },
+  activityTitle: { color: colors.ink, fontSize: 13, fontWeight: '600' },
   activityDate: { color: colors.muted, fontSize: 11, marginTop: 2 },
   bottomSpace: { height: 25 },
 });

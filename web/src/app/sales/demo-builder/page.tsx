@@ -60,6 +60,7 @@ import {
   BusinessCategoryConfig,
 } from '@/config/businessCategories';
 import { isAllowedGoogleReviewUrl } from '@/services/salesValidation';
+import { readableError } from '@/lib/readableError';
 
 function getCategoryIcon(id: string) {
   switch (id) {
@@ -230,8 +231,8 @@ function DemoBuilderPage() {
   const [manualReviewUrl, setManualReviewUrl] = useState('');
   const [reviewLinkLoading, setReviewLinkLoading] = useState(false);
   const [reviewLinkError, setReviewLinkError] = useState<string | null>(null);
-  const [primaryColor, setPrimaryColor] = useState('#0B3D2E');
-  const [secondaryColor, setSecondaryColor] = useState('#D4AF37');
+  const [primaryColor, setPrimaryColor] = useState('#006B38');
+  const [secondaryColor, setSecondaryColor] = useState('#8FCB3A');
   const [templateSlug, setTemplateSlug] = useState('classic');
 
   // Category Selector Dropdown & Modal State
@@ -357,7 +358,7 @@ function DemoBuilderPage() {
       setReviewPlaceId(data.placeId || '');
       setReviewLinkSource(data.source || 'productmate');
     } catch (error) {
-      setReviewLinkError(error instanceof Error ? error.message : 'Could not generate the Google review link.');
+      setReviewLinkError(readableError(error, 'Could not generate the Google review link.'));
     } finally {
       setReviewLinkLoading(false);
     }
@@ -443,7 +444,7 @@ function DemoBuilderPage() {
       if (!data.success) throw new Error(data.error || 'Failed to create demo.');
       setCreatedDemo(data.demo);
     } catch (error) {
-      setErrorMsg(error instanceof Error ? error.message : 'Failed to create demo.');
+      setErrorMsg(readableError(error, 'Failed to create demo.'));
     } finally {
       setBuilding(false);
     }
@@ -492,7 +493,7 @@ function DemoBuilderPage() {
         setCreatedDemo(data.demo);
       }
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to create demo');
+      setErrorMsg(readableError(err, 'Failed to create demo'));
     } finally {
       setBuilding(false);
     }
@@ -523,7 +524,7 @@ function DemoBuilderPage() {
     }
   };
 
-  const PRESET_COLORS = ['#0B3D2E', '#2563EB', '#7C3AED', '#DC2626', '#D97706', '#0F172A', '#0891B2', '#059669'];
+  const PRESET_COLORS = ['#006B38', '#008044', '#00763F', '#DC2626', '#D97706', '#0F172A', '#0891B2', '#059669'];
 
   // Filtered categories for the interactive selector & browser modal
   const filteredCategories = allCategories.filter((cat) => {
@@ -550,11 +551,11 @@ function DemoBuilderPage() {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-          <Sparkles className="w-6 h-6 text-[#5356EC]" />
-          <span>Interactive Funnel &amp; Demo Builder</span>
+          <Sparkles className="w-6 h-6 text-[#008044]" />
+          <span>Demo builder</span>
         </h1>
         <p className="text-xs text-slate-500 mt-1">
-          Configure authentic, live Review Funnels matching the exact production customer experience.
+          Build a real review page for a shop, exactly as their customers will see it.
         </p>
       </div>
 
@@ -562,7 +563,7 @@ function DemoBuilderPage() {
       <section className="rounded-3xl border border-indigo-200 bg-gradient-to-br from-indigo-50 via-white to-violet-50 p-4 sm:p-6 shadow-sm">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#5356EC]">Quick Demo</p>
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#008044]">Quick Demo</p>
             <h2 className="mt-1 text-xl font-extrabold tracking-tight text-slate-900">Create a personalized demo in under a minute</h2>
             <p className="mt-1 text-xs text-slate-500">Start with the exact business link from Google Maps. No Google API key required.</p>
           </div>
@@ -580,14 +581,14 @@ function DemoBuilderPage() {
               placeholder="Paste the business's Google Maps Share link"
               value={quickMapsUrl}
               onChange={(event) => { setQuickMapsUrl(event.target.value); setReviewLinkError(null); }}
-              className="min-h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-900 shadow-sm outline-none transition focus:border-[#5356EC] focus:ring-4 focus:ring-indigo-100"
+              className="min-h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-900 shadow-sm outline-none transition focus:border-[#008044] focus:ring-4 focus:ring-indigo-100"
             />
             <p className="text-[11px] text-slate-500">Open the exact business on Google Maps, tap Share, and paste the link here.</p>
             <button
               type="button"
               onClick={handleGenerateReviewLink}
               disabled={reviewLinkLoading}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#5356EC] px-4 text-sm font-extrabold text-white shadow-lg shadow-indigo-500/20 transition hover:bg-[#4346DB] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:px-6"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#008044] px-4 text-sm font-extrabold text-white shadow-lg shadow-indigo-500/20 transition hover:bg-[#00763F] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:px-6"
             >
               {reviewLinkLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}
               {reviewLinkLoading ? 'Generating review link…' : 'Generate Review Link'}
@@ -600,33 +601,33 @@ function DemoBuilderPage() {
             {reviewDestinationUrl && (reviewLinkSource === 'productmate' || reviewLinkSource === 'cache' || reviewLinkSource === 'saved' || reviewLinkSource === 'manual') ? (
               <div className="mt-3 space-y-3">
                 {reviewPlaceId && <p className="text-[11px] text-slate-500">Detected Place ID: <span className="font-mono font-bold text-slate-700">{reviewPlaceId}</span></p>}
-                <a href={reviewDestinationUrl} target="_blank" rel="noreferrer" className="block truncate rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-semibold text-[#5356EC] underline">{reviewDestinationUrl}</a>
+                <a href={reviewDestinationUrl} target="_blank" rel="noreferrer" className="block truncate rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-semibold text-[#008044] underline">{reviewDestinationUrl}</a>
                 <label className="flex cursor-pointer items-start gap-2 text-[11px] font-medium text-slate-600">
-                  <input type="checkbox" checked={branchConfirmed} onChange={(event) => setBranchConfirmed(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#5356EC] focus:ring-[#5356EC]" />
+                  <input type="checkbox" checked={branchConfirmed} onChange={(event) => setBranchConfirmed(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#008044] focus:ring-[#008044]" />
                   I checked the business name and branch before saving this review link.
                 </label>
               </div>
-            ) : <p className="mt-3 text-[11px] leading-relaxed text-slate-500">The returned link is not verified by Productmate. Open it, confirm the branch, then create the demo.</p>}
+            ) : <p className="mt-3 text-[11px] leading-relaxed text-slate-500">Open the link to check it is the right branch before you create the demo.</p>}
           </div>
         </div>
 
          <div className="mt-4 grid gap-3 sm:grid-cols-2">
            <div>
              <label className="mb-1 block text-xs font-bold text-slate-700" htmlFor="quick-business-name">Business name</label>
-             <input id="quick-business-name" value={businessName} onChange={(event) => setBusinessName(event.target.value)} placeholder="Required if not already saved" className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-[#5356EC] focus:ring-4 focus:ring-indigo-100" />
+             <input id="quick-business-name" value={businessName} onChange={(event) => setBusinessName(event.target.value)} placeholder="Required if not already saved" className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-[#008044] focus:ring-4 focus:ring-indigo-100" />
            </div>
            <div>
              <label className="mb-1 block text-xs font-bold text-slate-700" htmlFor="quick-business-phone">Mobile number</label>
-             <input id="quick-business-phone" type="tel" inputMode="tel" value={businessPhone} onChange={(event) => setBusinessPhone(event.target.value)} placeholder="Customer-facing business phone" className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-[#5356EC] focus:ring-4 focus:ring-indigo-100" />
+             <input id="quick-business-phone" type="tel" inputMode="tel" value={businessPhone} onChange={(event) => setBusinessPhone(event.target.value)} placeholder="Customer-facing business phone" className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-[#008044] focus:ring-4 focus:ring-indigo-100" />
            </div>
            <div className="sm:col-span-2">
              <label className="mb-1 block text-xs font-bold text-slate-700" htmlFor="quick-business-address">Business address</label>
-             <input id="quick-business-address" value={businessAddress} onChange={(event) => setBusinessAddress(event.target.value)} placeholder="Customer-facing business address" className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-[#5356EC] focus:ring-4 focus:ring-indigo-100" />
+             <input id="quick-business-address" value={businessAddress} onChange={(event) => setBusinessAddress(event.target.value)} placeholder="Customer-facing business address" className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-[#008044] focus:ring-4 focus:ring-indigo-100" />
            </div>
            <div>
             <label className="mb-1 block text-xs font-bold text-slate-700" htmlFor="manual-review-url">Manual review URL fallback</label>
             <div className="flex gap-2">
-              <input id="manual-review-url" type="url" value={manualReviewUrl} onChange={(event) => setManualReviewUrl(event.target.value)} placeholder="https://search.google.com/local/writereview?placeid=…" className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs outline-none focus:border-[#5356EC] focus:ring-4 focus:ring-indigo-100" />
+              <input id="manual-review-url" type="url" value={manualReviewUrl} onChange={(event) => setManualReviewUrl(event.target.value)} placeholder="https://search.google.com/local/writereview?placeid=…" className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs outline-none focus:border-[#008044] focus:ring-4 focus:ring-indigo-100" />
               <button type="button" onClick={handleUseManualReviewUrl} className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50">Use</button>
             </div>
           </div>
@@ -712,7 +713,7 @@ function DemoBuilderPage() {
 
                 <Link
                   href={`/sales/conversions?demoId=${createdDemo.id}&prospectId=${selectedProspectId}`}
-                  className="px-4 py-2 rounded-xl bg-[#5356EC] hover:bg-[#4346DB] text-white text-xs font-bold shadow-sm flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-xl bg-[#008044] hover:bg-[#00763F] text-white text-xs font-bold shadow-sm flex items-center gap-1.5"
                 >
                   <span>Close Deal &amp; Convert Customer</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -775,7 +776,7 @@ function DemoBuilderPage() {
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                    <Store className="w-4 h-4 text-[#5356EC]" />
+                    <Store className="w-4 h-4 text-[#008044]" />
                     <span>Business Category &amp; Funnel Layout</span>
                   </span>
                   <p className="text-[11px] text-slate-500 mt-0.5">
@@ -790,7 +791,7 @@ function DemoBuilderPage() {
                     setActiveSector('all');
                     setShowCategoryModal(true);
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-slate-300 text-[#5356EC] font-bold text-xs flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer flex-shrink-0"
+                  className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-slate-300 text-[#008044] font-bold text-xs flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer flex-shrink-0"
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
                    <span>Browse All {allCategories.length}</span>
@@ -803,7 +804,7 @@ function DemoBuilderPage() {
                   onClick={() => setIsCategoryDropdownOpen(!isCategoryDropdownOpen)}
                   className={`bg-white border rounded-xl p-3 flex items-center justify-between gap-3 shadow-2xs cursor-pointer transition-all ${
                     isCategoryDropdownOpen
-                      ? 'border-[#5356EC] ring-2 ring-indigo-500/10'
+                      ? 'border-[#008044] ring-2 ring-indigo-500/10'
                       : 'border-slate-200 hover:border-slate-300'
                   }`}
                 >
@@ -817,7 +818,7 @@ function DemoBuilderPage() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h4 className="font-bold text-slate-900 text-xs truncate">{currentCategoryConfig.name}</h4>
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-[#5356EC] border border-indigo-100 flex-shrink-0">
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-[#008044] border border-indigo-100 flex-shrink-0">
                           {currentCategoryConfig.theme}
                         </span>
                         <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 flex-shrink-0">
@@ -831,12 +832,12 @@ function DemoBuilderPage() {
                   </div>
 
                   <div className="flex items-center gap-2 flex-shrink-0">
-                    <span className="text-xs font-semibold text-[#5356EC] hidden sm:inline">
+                    <span className="text-xs font-semibold text-[#008044] hidden sm:inline">
                       {isCategoryDropdownOpen ? 'Close' : 'Select'}
                     </span>
                     <ChevronDown
                       className={`w-4 h-4 text-slate-400 transition-transform ${
-                        isCategoryDropdownOpen ? 'rotate-180 text-[#5356EC]' : ''
+                        isCategoryDropdownOpen ? 'rotate-180 text-[#008044]' : ''
                       }`}
                     />
                   </div>
@@ -878,7 +879,7 @@ function DemoBuilderPage() {
                             onClick={() => setActiveSector(sector.id)}
                             className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition-colors cursor-pointer ${
                               isSectorActive
-                                ? 'bg-[#5356EC] text-white font-bold shadow-2xs'
+                                ? 'bg-[#008044] text-white font-bold shadow-2xs'
                                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                             }`}
                           >
@@ -905,14 +906,14 @@ function DemoBuilderPage() {
                               onClick={() => handleApplyCategory(cat)}
                               className={`p-2.5 rounded-xl flex items-center justify-between gap-3 cursor-pointer transition-all ${
                                 isSelected
-                                  ? 'bg-indigo-50/80 text-[#5356EC] font-semibold'
+                                  ? 'bg-indigo-50/80 text-[#008044] font-semibold'
                                   : 'hover:bg-slate-50 text-slate-800'
                               }`}
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <div
                                   className="w-7 h-7 rounded-lg flex items-center justify-center text-white flex-shrink-0"
-                                  style={{ backgroundColor: cat.defaultPrimaryColor || '#5356EC' }}
+                                  style={{ backgroundColor: cat.defaultPrimaryColor || '#008044' }}
                                 >
                                   <Icon className="w-3.5 h-3.5" />
                                 </div>
@@ -928,7 +929,7 @@ function DemoBuilderPage() {
                               </div>
 
                               {isSelected ? (
-                                <Check className="w-4 h-4 text-[#5356EC] flex-shrink-0" />
+                                <Check className="w-4 h-4 text-[#008044] flex-shrink-0" />
                               ) : (
                                 <ChevronRight className="w-3.5 h-3.5 text-slate-300 flex-shrink-0" />
                               )}
@@ -947,7 +948,7 @@ function DemoBuilderPage() {
                           setIsCategoryDropdownOpen(false);
                           setShowCategoryModal(true);
                         }}
-                        className="text-[#5356EC] font-bold hover:underline"
+                        className="text-[#008044] font-bold hover:underline"
                       >
                          Open Full Category Grid &rarr;
                       </button>
@@ -975,11 +976,11 @@ function DemoBuilderPage() {
                         onClick={() => handleApplyCategory(cat)}
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-all cursor-pointer ${
                           isSelected
-                            ? 'bg-indigo-50 text-[#5356EC] border-indigo-300 font-bold shadow-2xs'
+                            ? 'bg-indigo-50 text-[#008044] border-indigo-300 font-bold shadow-2xs'
                             : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
                         }`}
                       >
-                        <Icon className={`w-3.5 h-3.5 ${isSelected ? 'text-[#5356EC]' : 'text-slate-400'}`} />
+                        <Icon className={`w-3.5 h-3.5 ${isSelected ? 'text-[#008044]' : 'text-slate-400'}`} />
                         <span>{cat.name.split('&')[0].trim()}</span>
                       </button>
                     );
@@ -1041,7 +1042,7 @@ function DemoBuilderPage() {
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                <Palette className="w-3.5 h-3.5 text-[#5356EC]" />
+                <Palette className="w-3.5 h-3.5 text-[#008044]" />
                 <span>3. Primary Theme Accent Color</span>
               </label>
               <span className="text-[11px] text-slate-400 font-mono">{primaryColor}</span>
@@ -1076,7 +1077,7 @@ function DemoBuilderPage() {
               type="button"
               onClick={handleCreateDemo}
               disabled={building}
-              className="w-full py-3.5 rounded-xl bg-[#5356EC] hover:bg-[#4346DB] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer disabled:opacity-50"
+              className="w-full py-3.5 rounded-xl bg-[#008044] hover:bg-[#00763F] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer disabled:opacity-50"
             >
               <Sparkles className="w-4 h-4 stroke-[2.5]" />
               <span>{building ? 'Building Customer Funnel...' : 'Generate Customer Funnel'}</span>
@@ -1133,24 +1134,24 @@ function DemoBuilderPage() {
                   {/* Lotus Floral Emblem */}
                   <div className="mb-2.5">
                     <svg className="w-9 h-9 mx-auto" viewBox="0 0 100 100" fill="none">
-                      <path d="M50 14 C44 32 40 54 50 78 C60 54 56 32 50 14 Z" stroke="#D4AF37" strokeWidth="3.2" fill="#D4AF37" fillOpacity="0.2" />
-                      <path d="M50 78 C36 60 28 42 36 24 C44 34 48 55 50 78 Z" stroke="#D4AF37" strokeWidth="3.2" fill="#D4AF37" fillOpacity="0.2" />
-                      <path d="M50 78 C64 60 72 42 64 24 C56 34 52 55 50 78 Z" stroke="#D4AF37" strokeWidth="3.2" fill="#D4AF37" fillOpacity="0.2" />
-                      <path d="M50 78 C24 68 16 50 22 36 C30 44 44 64 50 78 Z" stroke="#D4AF37" strokeWidth="3.2" fill="#D4AF37" fillOpacity="0.2" />
-                      <path d="M50 78 C76 68 84 50 78 36 C70 44 56 64 50 78 Z" stroke="#D4AF37" strokeWidth="3.2" fill="#D4AF37" fillOpacity="0.2" />
+                      <path d="M50 14 C44 32 40 54 50 78 C60 54 56 32 50 14 Z" stroke="#8FCB3A" strokeWidth="3.2" fill="#8FCB3A" fillOpacity="0.2" />
+                      <path d="M50 78 C36 60 28 42 36 24 C44 34 48 55 50 78 Z" stroke="#8FCB3A" strokeWidth="3.2" fill="#8FCB3A" fillOpacity="0.2" />
+                      <path d="M50 78 C64 60 72 42 64 24 C56 34 52 55 50 78 Z" stroke="#8FCB3A" strokeWidth="3.2" fill="#8FCB3A" fillOpacity="0.2" />
+                      <path d="M50 78 C24 68 16 50 22 36 C30 44 44 64 50 78 Z" stroke="#8FCB3A" strokeWidth="3.2" fill="#8FCB3A" fillOpacity="0.2" />
+                      <path d="M50 78 C76 68 84 50 78 36 C70 44 56 64 50 78 Z" stroke="#8FCB3A" strokeWidth="3.2" fill="#8FCB3A" fillOpacity="0.2" />
                     </svg>
                   </div>
 
                   {/* "Your experience matters" Pill Badge */}
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/40 border border-white/20 text-[10px] font-bold uppercase tracking-widest text-stone-200 mb-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#8FCB3A]" />
                     <span>Your experience matters</span>
                   </div>
 
-                  {/* Playfair Serif Headline */}
+                  {/* Headline */}
                   <h3
-                    className="text-2xl font-bold text-[#FAF5EB] leading-tight mb-1"
-                    style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+                    className="text-2xl font-bold text-[#F7F8F5] leading-tight mb-1"
+                    style={{ fontFamily: 'var(--font-sans)' }}
                   >
                     {catBg.categoryConfig.headline || 'How was your visit?'}
                   </h3>
@@ -1231,7 +1232,7 @@ function DemoBuilderPage() {
             {/* Modal Header */}
             <div className="p-5 sm:p-6 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-indigo-50 text-[#5356EC] flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-indigo-50 text-[#008044] flex items-center justify-center">
                   <Store className="w-5 h-5" />
                 </div>
                 <div>
@@ -1260,7 +1261,7 @@ function DemoBuilderPage() {
                   placeholder="Search by category, products, or keywords (e.g. clinic, pipe, hardware, mobile, cafe, salon)..."
                   value={categorySearchQuery}
                   onChange={(e) => setCategorySearchQuery(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-9 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                  className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-9 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                 />
                 {categorySearchQuery && (
                   <button
@@ -1284,7 +1285,7 @@ function DemoBuilderPage() {
                       onClick={() => setActiveSector(sector.id)}
                       className={`px-3 py-1 rounded-lg font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                         isSectorActive
-                          ? 'bg-[#5356EC] text-white shadow-2xs'
+                          ? 'bg-[#008044] text-white shadow-2xs'
                           : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
                       }`}
                     >
@@ -1306,7 +1307,7 @@ function DemoBuilderPage() {
                       setCategory(categorySearchQuery);
                       setShowCategoryModal(false);
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-[#5356EC] text-white text-xs font-bold"
+                    className="px-3 py-1.5 rounded-lg bg-[#008044] text-white text-xs font-bold"
                   >
                     Use &ldquo;{categorySearchQuery}&rdquo; as custom category
                   </button>
@@ -1323,7 +1324,7 @@ function DemoBuilderPage() {
                         onClick={() => handleApplyCategory(cat)}
                         className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between space-y-2.5 ${
                           isSelected
-                            ? 'bg-indigo-50/70 border-[#5356EC] ring-1 ring-[#5356EC] shadow-xs'
+                            ? 'bg-indigo-50/70 border-[#008044] ring-1 ring-[#008044] shadow-xs'
                             : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/60'
                         }`}
                       >
@@ -1331,7 +1332,7 @@ function DemoBuilderPage() {
                           <div className="flex items-center gap-2">
                             <div
                               className="w-8 h-8 rounded-lg flex items-center justify-center text-white flex-shrink-0"
-                              style={{ backgroundColor: cat.defaultPrimaryColor || '#5356EC' }}
+                              style={{ backgroundColor: cat.defaultPrimaryColor || '#008044' }}
                             >
                               <Icon className="w-4 h-4" />
                             </div>
@@ -1342,7 +1343,7 @@ function DemoBuilderPage() {
                               </span>
                             </div>
                           </div>
-                          {isSelected && <Check className="w-4 h-4 text-[#5356EC] flex-shrink-0 mt-0.5" />}
+                          {isSelected && <Check className="w-4 h-4 text-[#008044] flex-shrink-0 mt-0.5" />}
                         </div>
 
                         <p className="text-[11px] text-slate-500 leading-snug line-clamp-2">
@@ -1353,7 +1354,7 @@ function DemoBuilderPage() {
                           <span className="text-slate-400 font-mono">
                             {cat.menuEnabled ? 'Menu Enabled' : 'Catalogue Ready'}
                           </span>
-                          <span className="font-bold text-[#5356EC]">
+                          <span className="font-bold text-[#008044]">
                             {isSelected ? 'Selected' : 'Click to Apply'}
                           </span>
                         </div>

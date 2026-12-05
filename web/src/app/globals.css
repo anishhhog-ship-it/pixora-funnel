@@ -1,6 +1,123 @@
 @import "tailwindcss";
 
+/* One Pixora palette and typeface for every screen. The former blue, indigo and
+   purple accents resolve to brand greens here, so screens cannot drift apart. */
 @theme {
+  --font-sans: var(--font-brand), "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: var(--font-sans);
+  --font-weight-extrabold: 600;
+  --font-weight-black: 700;
+  --color-blue-50: #f4fee7;
+  --color-blue-100: #e6f8d8;
+  --color-blue-200: #dbefd2;
+  --color-blue-300: #a9dfb9;
+  --color-blue-400: #4fc98a;
+  --color-blue-500: #00ad5c;
+  --color-blue-600: #008044;
+  --color-blue-700: #00763f;
+  --color-blue-800: #005a30;
+  --color-blue-900: #004325;
+  --color-blue-950: #171b18;
+  --color-indigo-50: #f4fee7;
+  --color-indigo-100: #e6f8d8;
+  --color-indigo-200: #dbefd2;
+  --color-indigo-300: #a9dfb9;
+  --color-indigo-400: #4fc98a;
+  --color-indigo-500: #00ad5c;
+  --color-indigo-600: #008044;
+  --color-indigo-700: #00763f;
+  --color-indigo-800: #005a30;
+  --color-indigo-900: #004325;
+  --color-indigo-950: #171b18;
+  --color-sky-50: #f4fee7;
+  --color-sky-100: #e6f8d8;
+  --color-sky-200: #dbefd2;
+  --color-sky-300: #a9dfb9;
+  --color-sky-400: #4fc98a;
+  --color-sky-500: #00ad5c;
+  --color-sky-600: #008044;
+  --color-sky-700: #00763f;
+  --color-sky-800: #005a30;
+  --color-sky-900: #004325;
+  --color-sky-950: #171b18;
+  --color-violet-50: #f4fee7;
+  --color-violet-100: #e6f8d8;
+  --color-violet-200: #dbefd2;
+  --color-violet-300: #a9dfb9;
+  --color-violet-400: #4fc98a;
+  --color-violet-500: #00ad5c;
+  --color-violet-600: #008044;
+  --color-violet-700: #00763f;
+  --color-violet-800: #005a30;
+  --color-violet-900: #004325;
+  --color-violet-950: #171b18;
+  --color-purple-50: #f4fee7;
+  --color-purple-100: #e6f8d8;
+  --color-purple-200: #dbefd2;
+  --color-purple-300: #a9dfb9;
+  --color-purple-400: #4fc98a;
+  --color-purple-500: #00ad5c;
+  --color-purple-600: #008044;
+  --color-purple-700: #00763f;
+  --color-purple-800: #005a30;
+  --color-purple-900: #004325;
+  --color-purple-950: #171b18;
+  /* Neutrals: the brand green-grey instead of the cool blue-grey of the old design. */
+  --color-slate-50: #f6f8f5;
+  --color-slate-100: #eef2ed;
+  --color-slate-200: #e3e8e2;
+  --color-slate-300: #cbd3cc;
+  --color-slate-400: #96a199;
+  --color-slate-500: #6b756e;
+  --color-slate-600: #4f5852;
+  --color-slate-700: #39413b;
+  --color-slate-800: #242a26;
+  --color-slate-900: #151a16;
+  --color-slate-950: #0b0f0c;
+  --color-gray-50: #f6f8f5;
+  --color-gray-100: #eef2ed;
+  --color-gray-200: #e3e8e2;
+  --color-gray-300: #cbd3cc;
+  --color-gray-400: #96a199;
+  --color-gray-500: #6b756e;
+  --color-gray-600: #4f5852;
+  --color-gray-700: #39413b;
+  --color-gray-800: #242a26;
+  --color-gray-900: #151a16;
+  --color-gray-950: #0b0f0c;
+  --color-zinc-50: #f6f8f5;
+  --color-zinc-100: #eef2ed;
+  --color-zinc-200: #e3e8e2;
+  --color-zinc-300: #cbd3cc;
+  --color-zinc-400: #96a199;
+  --color-zinc-500: #6b756e;
+  --color-zinc-600: #4f5852;
+  --color-zinc-700: #39413b;
+  --color-zinc-800: #242a26;
+  --color-zinc-900: #151a16;
+  --color-zinc-950: #0b0f0c;
+  --color-neutral-50: #f6f8f5;
+  --color-neutral-100: #eef2ed;
+  --color-neutral-200: #e3e8e2;
+  --color-neutral-300: #cbd3cc;
+  --color-neutral-400: #96a199;
+  --color-neutral-500: #6b756e;
+  --color-neutral-600: #4f5852;
+  --color-neutral-700: #39413b;
+  --color-neutral-800: #242a26;
+  --color-neutral-900: #151a16;
+  --color-neutral-950: #0b0f0c;
+  --color-stone-50: #f6f8f5;
+  --color-stone-100: #eef2ed;
+  --color-stone-200: #e3e8e2;
+  --color-stone-300: #cbd3cc;
+  --color-stone-400: #96a199;
+  --color-stone-500: #6b756e;
+  --color-stone-600: #4f5852;
+  --color-stone-700: #39413b;
+  --color-stone-800: #242a26;
+  --color-stone-900: #151a16;
+  --color-stone-950: #0b0f0c;
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
@@ -33,9 +150,9 @@
     --card-foreground: 222.2 84% 4.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
-    --primary: 154 70% 14%;
+    --primary: 152 100% 25%;
     --primary-foreground: 210 40% 98%;
-    --secondary: 46 65% 52%;
+    --secondary: 85 89% 78%;
     --secondary-foreground: 222.2 47.4% 11.2%;
     --muted: 210 40% 96.1%;
     --muted-foreground: 215.4 16.3% 46.9%;
@@ -45,7 +162,7 @@
     --destructive-foreground: 210 40% 98%;
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 154 70% 14%;
+    --ring: 152 100% 25%;
     --radius: 0.5rem;
   }
 }
@@ -60,12 +177,12 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: var(--font-sans);
   }
 
   ::selection {
-    background: #dbeafe;
-    color: #172554;
+    background: #cef993;
+    color: #000;
   }
 }
 
@@ -81,19 +198,16 @@
 .custom-scrollbar::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 4px; }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
 
-/* Serif font helper */
-.font-display { font-family: 'Playfair Display', Georgia, serif; }
-
 /* Shared public-surface interaction language. Keep these opt-in so that
    private dashboard surfaces can retain their existing visual treatment. */
 .public-focus-ring:focus-visible,
 .funnel-focus-ring:focus-visible {
-  outline: 3px solid rgba(37, 99, 235, 0.42);
+  outline: 3px solid rgba(0,128,68, 0.42);
   outline-offset: 3px;
 }
 
 .funnel-focus-ring:focus-visible {
-  outline-color: rgba(212, 175, 55, 0.9);
+  outline-color: rgba(143,203,58, 0.9);
 }
 
 .landing-grid {
@@ -142,23 +256,23 @@
 
 /* QR Code preview */
 .qr-preview-card {
-  background: linear-gradient(135deg, #0B3D2E 0%, #1A6B4A 100%);
+  background: linear-gradient(135deg, #006B38 0%, #008044 100%);
 }
 
 /* Premium button gradient */
 .btn-google {
-  background: linear-gradient(90deg, #0B3D2E, #1A6B4A);
+  background: linear-gradient(90deg, #006B38, #008044);
   transition: all 0.2s ease;
 }
 .btn-google:hover {
-  background: linear-gradient(90deg, #082e22, #145a3e);
+  background: linear-gradient(90deg, #004325, #005A30);
   transform: translateY(-1px);
-  box-shadow: 0 8px 25px rgba(11, 61, 46, 0.35);
+  box-shadow: 0 8px 25px rgba(0,67,37, 0.35);
 }
 
 /* Funnel page specific */
 .funnel-bg {
-  background-color: #FDFBF7;
+  background-color: #F7F8F5;
 }
 
 /* Pale paper-like shapes used only by the public customer funnel. */
@@ -169,7 +283,7 @@
   z-index: -1;
   pointer-events: none;
   border-radius: 999px;
-  background: rgba(219, 239, 255, 0.58);
+  background: rgba(228, 250, 199, 0.58);
 }
 .funnel-page::before {
   width: 190px;
@@ -182,7 +296,7 @@
   height: 150px;
   left: -112px;
   top: 220px;
-  background: rgba(232, 247, 255, 0.72);
+  background: rgba(236, 252, 217, 0.72);
 }
 .funnel-thank-you {
   font-family: 'Bradley Hand', 'Comic Sans MS', cursive;
@@ -193,22 +307,22 @@
 /* Dashboard sidebar active item */
 .sidebar-active {
   background: rgba(255,255,255,0.12);
-  border-left: 3px solid #D4AF37;
+  border-left: 3px solid #8FCB3A;
 }
 
 /* Review card hover */
 .review-row:hover {
-  background: #F8FAF9;
+  background: #F7F8F5;
 }
 .review-row.selected {
-  background: #EEF6F2;
-  border-color: #0B3D2E;
+  background: #F4FEE7;
+  border-color: #006B38;
 }
 
 /* Authenticated workspace surfaces */
 .admin-shell {
   background-image:
-    radial-gradient(circle at 90% -10%, rgba(59, 130, 246, 0.08), transparent 34%),
+    radial-gradient(circle at 90% -10%, rgba(0,173,92, 0.08), transparent 34%),
     radial-gradient(circle at 10% 110%, rgba(15, 23, 42, 0.04), transparent 30%);
 }
 

@@ -16,3 +16,11 @@
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
+
+# Client app download (/download). Phones need this type to offer "Install".
+[[headers]]
+  for = "/downloads/*.apk"
+  [headers.values]
+    Content-Type = "application/vnd.android.package-archive"
+    Content-Disposition = "attachment"
+    Cache-Control = "public, max-age=86400"

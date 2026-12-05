@@ -16,6 +16,7 @@ import type {
 } from '@/types/commerce';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const DEFAULT_PRODUCT_IMAGE = '/products/nfc-review-card.jpg';
 
 export class CommerceServiceError extends Error {
   status: number;
@@ -100,7 +101,7 @@ function mapProduct(row: any, inventoryRow?: any): CommerceProduct {
     description: row.description || null,
     priceInr: numberValue(row.price_inr),
     comparePriceInr: row.compare_price_inr == null ? null : numberValue(row.compare_price_inr),
-    imageUrl: row.image_url,
+    imageUrl: row.image_url || DEFAULT_PRODUCT_IMAGE,
     badge: row.badge || null,
     isActive: Boolean(row.is_active),
     sortOrder: numberValue(row.sort_order),
@@ -144,6 +145,7 @@ function mapOrder(row: any, items: any[] = [], history: any[] = []): CommerceOrd
     orderNumber: row.order_number,
     customerId: row.customer_id,
     businessId: row.business_id || null,
+    businessName: row.business_name || null,
     customerName: row.customer_name,
     customerEmail: row.customer_email,
     customerPhone: row.customer_phone,
@@ -176,14 +178,21 @@ async function loadOrders(db: any, filters: { customerId?: string; status?: stri
   if (!rows.length) return [] as CommerceOrder[];
 
   const ids = rows.map((row: any) => row.id);
+  const businessIds = Array.from(new Set(rows.map((row: any) => row.business_id).filter(Boolean)));
   const [{ data: itemRows, error: itemError }, { data: historyRows, error: historyError }] = await Promise.all([
     db.from('commerce_order_items').select('*').in('order_id', ids).order('created_at', { ascending: true }),
     db.from('commerce_order_status_history').select('*').in('order_id', ids).order('created_at', { ascending: true }),
   ]);
   if (itemError || historyError) throw new CommerceServiceError('Commerce order details could not be loaded', 503);
 
+  let businessNames = new Map<string, string>();
+  if (businessIds.length) {
+    const { data: businesses } = await db.from('businesses').select('id,name').in('id', businessIds);
+    businessNames = new Map((businesses || []).map((business: any) => [business.id, business.name]));
+  }
+
   return rows.map((row: any) => mapOrder(
-    row,
+    { ...row, business_name: row.business_id ? businessNames.get(row.business_id) || null : null },
     (itemRows || []).filter((item: any) => item.order_id === row.id),
     (historyRows || []).filter((entry: any) => entry.order_id === row.id),
   ));
@@ -321,7 +330,7 @@ export async function getClientCommerceOrders(userId: string) {
 function validateAdminProductInput(raw: unknown, partial = false): AdminCommerceProductInput {
   const body = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const productName = body.productName == null && partial ? undefined : textValue(body.productName, 'productName', 1, 200);
-  const imageUrl = body.imageUrl == null && partial ? undefined : textValue(body.imageUrl, 'imageUrl', 1, 2000);
+  const imageUrl = body.imageUrl == null && partial ? undefined : textValue(body.imageUrl, 'imageUrl', 1, 2000, false);
   const priceInr = body.priceInr == null && partial ? undefined : numberValue(body.priceInr, Number.NaN);
   if (priceInr !== undefined && (!Number.isFinite(priceInr) || priceInr < 0)) throw new CommerceServiceError('priceInr must be a non-negative number', 400);
   const comparePriceInr = body.comparePriceInr == null && partial ? undefined : body.comparePriceInr == null ? null : numberValue(body.comparePriceInr, Number.NaN);
@@ -382,7 +391,7 @@ export async function createAdminCommerceProduct(token: string, rawInput: unknow
     description: input.description,
     price_inr: input.priceInr,
     compare_price_inr: input.comparePriceInr,
-    image_url: input.imageUrl,
+    image_url: input.imageUrl || DEFAULT_PRODUCT_IMAGE,
     badge: input.badge,
     is_active: input.isActive ?? true,
     sort_order: input.sortOrder ?? 0,
@@ -415,7 +424,7 @@ export async function updateAdminCommerceProduct(token: string, productId: strin
   if (input.description !== undefined) update.description = input.description;
   if (input.priceInr !== undefined) update.price_inr = input.priceInr;
   if (input.comparePriceInr !== undefined) update.compare_price_inr = input.comparePriceInr;
-  if (input.imageUrl !== undefined) update.image_url = input.imageUrl;
+  if (input.imageUrl !== undefined) update.image_url = input.imageUrl || DEFAULT_PRODUCT_IMAGE;
   if (input.badge !== undefined) update.badge = input.badge;
   if (input.isActive !== undefined) update.is_active = input.isActive;
   if (input.sortOrder !== undefined) update.sort_order = input.sortOrder;

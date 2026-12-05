@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase/client';
+import { generateBrowserPassword } from '@/lib/salesClient';
 import {
   Users,
   Search,
@@ -84,7 +85,7 @@ export default function ConvertedCustomersPage() {
     setSelectedCustomer(cust);
     setCredEmail(cust.email || '');
     setCredFullName(cust.name || 'Business Owner');
-    setCredPassword('Client@2026');
+    setCredPassword(generateBrowserPassword());
     setGeneratedCreds(null);
     setCredError(null);
     setCredentialsModalOpen(true);
@@ -170,11 +171,11 @@ Let us know if you need any assistance!`;
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <Users className="w-6 h-6 text-[#5356EC]" />
-            <span>Converted Paying Customers</span>
+            <Users className="w-6 h-6 text-[#008044]" />
+            <span>Customers</span>
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Directory of all live business accounts, client dashboard logins, and review funnel links.
+            Businesses you have signed up, with their login and review page links.
           </p>
         </div>
 
@@ -185,22 +186,22 @@ Let us know if you need any assistance!`;
             placeholder="Search business, owner, phone..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+            className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
           />
         </div>
       </div>
 
       {loading ? (
         <div className="py-24 flex items-center justify-center">
-          <div className="w-8 h-8 border-4 border-[#5356EC] border-t-transparent rounded-full animate-spin" />
+          <div className="w-8 h-8 border-4 border-[#008044] border-t-transparent rounded-full animate-spin" />
         </div>
       ) : filtered.length === 0 ? (
         <div className="bg-white border border-slate-200/90 rounded-2xl p-12 text-center space-y-3 shadow-xs">
-          <div className="w-12 h-12 bg-indigo-50 text-[#5356EC] rounded-2xl flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 bg-indigo-50 text-[#008044] rounded-2xl flex items-center justify-center mx-auto">
             <Users className="w-6 h-6" />
           </div>
           <h3 className="font-bold text-slate-900 text-base">
-            {search ? 'No matching customers found' : 'No paying customers onboarded yet'}
+            {search ? 'No matching customers found' : 'No customers yet'}
           </h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
             {search
@@ -209,10 +210,10 @@ Let us know if you need any assistance!`;
           </p>
           <Link
             href="/sales/conversions"
-            className="px-4 py-2 bg-[#5356EC] hover:bg-[#4346DB] text-white font-bold text-xs rounded-xl shadow-xs inline-flex items-center gap-2 transition-colors"
+            className="px-4 py-2 bg-[#008044] hover:bg-[#00763F] text-white font-bold text-xs rounded-xl shadow-xs inline-flex items-center gap-2 transition-colors"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Go to Conversions</span>
+            <span>Close a sale</span>
           </Link>
         </div>
       ) : (
@@ -234,7 +235,7 @@ Let us know if you need any assistance!`;
                   <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-3.5 px-4 font-bold text-slate-900">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-indigo-50 text-[#5356EC] flex items-center justify-center font-bold text-xs">
+                        <div className="w-8 h-8 rounded-xl bg-indigo-50 text-[#008044] flex items-center justify-center font-bold text-xs">
                           {c.name.charAt(0).toUpperCase()}
                         </div>
                         <div>
@@ -266,7 +267,7 @@ Let us know if you need any assistance!`;
                         href={`/f/${c.slug}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5356EC] hover:underline"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#008044] hover:underline"
                       >
                         <span>/f/{c.slug}</span>
                         <ExternalLink className="w-3 h-3" />
@@ -283,7 +284,7 @@ Let us know if you need any assistance!`;
                       <button
                         type="button"
                         onClick={() => openCredentialsModal(c)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-[#5356EC] font-bold text-xs rounded-xl border border-indigo-200 transition-colors cursor-pointer shadow-2xs"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-[#008044] font-bold text-xs rounded-xl border border-indigo-200 transition-colors cursor-pointer shadow-2xs"
                       >
                         <Key className="w-3.5 h-3.5" />
                         <span>Client Login Access</span>
@@ -304,7 +305,7 @@ Let us know if you need any assistance!`;
             {/* Modal Header */}
             <div className="flex items-start justify-between">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#5356EC] bg-indigo-50 px-2 py-0.5 rounded-full">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#008044] bg-indigo-50 px-2 py-0.5 rounded-full">
                   Client Dashboard Access
                 </span>
                 <h3 className="text-lg font-bold text-slate-900 mt-1">
@@ -335,7 +336,7 @@ Let us know if you need any assistance!`;
                   <div className="space-y-1.5 text-xs bg-white p-3 rounded-xl border border-emerald-100">
                     <div className="flex justify-between">
                       <span className="text-slate-500">Login URL:</span>
-                      <a href="/login" target="_blank" className="font-semibold text-[#5356EC] hover:underline">
+                      <a href="/login" target="_blank" className="font-semibold text-[#008044] hover:underline">
                         /login
                       </a>
                     </div>
@@ -413,7 +414,7 @@ Let us know if you need any assistance!`;
                     value={credEmail}
                     onChange={(e) => setCredEmail(e.target.value)}
                     placeholder="client@business.com"
-                    className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:bg-white text-slate-900"
+                    className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#008044] focus:bg-white text-slate-900"
                   />
                   <p className="text-[10px] text-slate-400 mt-1">This email will be used by the client to sign in to their dashboard.</p>
                 </div>
@@ -427,7 +428,7 @@ Let us know if you need any assistance!`;
                     value={credFullName}
                     onChange={(e) => setCredFullName(e.target.value)}
                     placeholder="e.g. John Doe"
-                    className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:bg-white text-slate-900"
+                    className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#008044] focus:bg-white text-slate-900"
                   />
                 </div>
 
@@ -442,7 +443,7 @@ Let us know if you need any assistance!`;
                       value={credPassword}
                       onChange={(e) => setCredPassword(e.target.value)}
                       placeholder="Enter minimum 6 characters"
-                      className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:bg-white"
+                      className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:bg-white"
                     />
                   </div>
                   <p className="text-[10px] text-slate-400 mt-1">The client can change this password anytime in their dashboard profile.</p>
@@ -459,7 +460,7 @@ Let us know if you need any assistance!`;
                   <button
                     type="submit"
                     disabled={generating || !credEmail || !credPassword}
-                    className="flex-1 py-2.5 px-4 bg-[#5356EC] hover:bg-[#4346DB] text-white font-bold text-xs rounded-xl shadow-md transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="flex-1 py-2.5 px-4 bg-[#008044] hover:bg-[#00763F] text-white font-bold text-xs rounded-xl shadow-md transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     {generating ? (
                       <>

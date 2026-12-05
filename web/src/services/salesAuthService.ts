@@ -1,5 +1,6 @@
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { SalesRole } from '@/types/sales';
+import { findPlatformAdmin, findSalesStaff } from '@/services/staffIdentity';
 
 export interface SalesSession {
   isAuthenticated: boolean;
@@ -9,11 +10,17 @@ export interface SalesSession {
   fullName?: string;
   isSuperAdmin?: boolean;
   authUserId?: string;
+  /** True only for an active platform_admins row (super_admin/admin). */
+  isPlatformAdmin?: boolean;
 }
 
 /**
  * Authoritatively verifies whether a user token belongs to an active staff member or Super Admin.
  * Runs strictly server-side using Supabase Admin Client.
+ *
+ * SECURITY: identity comes from platform_admins / sales_staff rows linked by
+ * auth_user_id (see staffIdentity.ts). No hardcoded emails, and an existing
+ * staff row is never re-linked to a different auth user.
  */
 export async function verifySalesStaffAccess(token: string): Promise<SalesSession> {
   try {
@@ -21,145 +28,76 @@ export async function verifySalesStaffAccess(token: string): Promise<SalesSessio
 
     const supabase = getSupabaseAdminClient();
     const { data: { user }, error } = await supabase.auth.getUser(token);
+    if (error || !user) return { isAuthenticated: false };
 
-    if (error || !user) {
-      return { isAuthenticated: false };
-    }
-
+    const db = supabase as any;
     const userEmail = (user.email || '').toLowerCase().trim();
-    const isDefaultAdminEmail = userEmail === 'admin@pixoraautomations.com';
+    const touch = (id: string) => {
+      db.from('sales_staff')
+        .update({ last_active_at: new Date().toISOString() })
+        .eq('id', id)
+        .then(() => {}, () => {});
+    };
 
-    // 1. Check if user is a platform administrator (super_admin or admin)
-    let adminRecord: any = null;
-    try {
-      const orFilter = userEmail
-        ? `auth_user_id.eq.${user.id},email.ilike.${userEmail}`
-        : `auth_user_id.eq.${user.id}`;
-
-      const { data: adminData } = await (supabase as any)
-        .from('platform_admins')
-        .select('*')
-        .or(orFilter)
-        .eq('is_active', true)
-        .maybeSingle();
-
-      adminRecord = adminData;
-    } catch (adminQueryErr) {
-      console.warn('verifySalesStaffAccess: platform_admins query warning:', adminQueryErr);
-    }
-
+    // 1. Platform administrators (super_admin / admin) act as sales admins.
+    const adminRecord = await findPlatformAdmin(db, user);
     const isPlatformAdmin = Boolean(
-      adminRecord && (adminRecord.role === 'super_admin' || adminRecord.role === 'admin')
-    ) || isDefaultAdminEmail;
+      adminRecord &&
+      adminRecord.is_active !== false &&
+      (adminRecord.role === 'super_admin' || adminRecord.role === 'admin'),
+    );
 
     if (isPlatformAdmin) {
-      // Find or link an active sales_staff row with role 'admin' for this administrator
-      let existingStaff: any = null;
-      try {
-        const staffOrFilter = userEmail
-          ? `auth_user_id.eq.${user.id},email.ilike.${userEmail}`
-          : `auth_user_id.eq.${user.id}`;
+      let staff = await findSalesStaff(db, user);
 
-        const { data: foundStaff } = await (supabase as any)
+      if (staff && (staff.role !== 'admin' || staff.status !== 'active')) {
+        const { data: promoted } = await db
           .from('sales_staff')
+          .update({ role: 'admin', status: 'active', last_active_at: new Date().toISOString() })
+          .eq('id', staff.id)
+          .eq('auth_user_id', user.id)
           .select('*')
-          .or(staffOrFilter)
           .maybeSingle();
-
-        existingStaff = foundStaff;
-      } catch (staffFindErr) {
-        console.warn('verifySalesStaffAccess: finding existing staff for admin warning:', staffFindErr);
-      }
-
-      if (existingStaff) {
-        // Ensure auth_user_id, admin role, and active status are linked
-        if (existingStaff.auth_user_id !== user.id || existingStaff.role !== 'admin' || existingStaff.status !== 'active') {
-          await (supabase as any)
-            .from('sales_staff')
-            .update({
-              auth_user_id: user.id,
-              role: 'admin',
-              status: 'active',
-              last_active_at: new Date().toISOString(),
-            })
-            .eq('id', existingStaff.id);
-        } else {
-          (supabase as any)
-            .from('sales_staff')
-            .update({ last_active_at: new Date().toISOString() })
-            .eq('id', existingStaff.id)
-            .then(() => {})
-            .catch(() => {});
-        }
+        staff = promoted || staff;
+      } else if (staff) {
+        touch(staff.id);
       } else {
-        // Auto-provision an admin sales_staff row so conversions, demos, and sales orders work properly
-        try {
-          const { data: newStaff } = await (supabase as any)
-            .from('sales_staff')
-            .insert({
-              auth_user_id: user.id,
-              email: userEmail || adminRecord?.email || 'admin@pixoraautomations.com',
-              full_name: adminRecord?.full_name || user.user_metadata?.full_name || 'Super Admin',
-              role: 'admin',
-              status: 'active',
-              last_active_at: new Date().toISOString(),
-            })
-            .select('*')
-            .single();
-
-          if (newStaff) {
-            existingStaff = newStaff;
-          }
-        } catch (insertErr) {
-          console.warn('verifySalesStaffAccess: auto-provision sales_staff error:', insertErr);
-        }
+        // Auto-provision an admin sales_staff row so conversions, demos and orders work.
+        const { data: created } = await db
+          .from('sales_staff')
+          .insert({
+            auth_user_id: user.id,
+            email: userEmail || adminRecord.email,
+            full_name: adminRecord.full_name || user.user_metadata?.full_name || 'Admin',
+            role: 'admin',
+            status: 'active',
+            last_active_at: new Date().toISOString(),
+          })
+          .select('*')
+          .maybeSingle();
+        staff = created || null;
       }
 
-      const staffId = existingStaff?.id || user.id;
+      if (!staff?.id) return { isAuthenticated: false };
 
       return {
         isAuthenticated: true,
         role: 'admin',
-        staffId,
-        email: userEmail || adminRecord?.email || user.email,
-        fullName: existingStaff?.full_name || adminRecord?.full_name || 'Super Admin',
+        staffId: staff.id,
+        email: userEmail || adminRecord.email,
+        fullName: staff.full_name || adminRecord.full_name || 'Admin',
         isSuperAdmin: true,
+        isPlatformAdmin: true,
         authUserId: user.id,
       };
     }
 
-    // 2. Check if user is in sales_staff with active status (match by auth_user_id OR email)
-    const staffOrFilter = userEmail
-      ? `auth_user_id.eq.${user.id},email.ilike.${userEmail}`
-      : `auth_user_id.eq.${user.id}`;
-
-    const { data: staffRecord, error: staffErr } = await (supabase as any)
-      .from('sales_staff')
-      .select('*')
-      .or(staffOrFilter)
-      .eq('status', 'active')
-      .maybeSingle();
-
-    if (staffErr || !staffRecord) {
+    // 2. Regular sales staff: must be an active row linked to this auth user.
+    const staffRecord = await findSalesStaff(db, user);
+    if (!staffRecord || staffRecord.status !== 'active') {
       return { isAuthenticated: false };
     }
-
-    // If staff record had NULL auth_user_id, link it now
-    if (!staffRecord.auth_user_id || staffRecord.auth_user_id !== user.id) {
-      (supabase as any)
-        .from('sales_staff')
-        .update({ auth_user_id: user.id, last_active_at: new Date().toISOString() })
-        .eq('id', staffRecord.id)
-        .then(() => {})
-        .catch(() => {});
-    } else {
-      (supabase as any)
-        .from('sales_staff')
-        .update({ last_active_at: new Date().toISOString() })
-        .eq('id', staffRecord.id)
-        .then(() => {})
-        .catch(() => {});
-    }
+    touch(staffRecord.id);
 
     return {
       isAuthenticated: true,

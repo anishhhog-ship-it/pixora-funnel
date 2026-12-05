@@ -28,6 +28,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { MASSIVE_CATEGORY_REVIEWS } from '@/data/categoryReviews';
+import { REVIEW_FRAGMENTS } from '@/data/reviewCombinator';
 
 interface CustomTemplate {
   id: string;
@@ -55,7 +56,6 @@ export default function AdminReviewsPage() {
   const [loading, setLoading] = useState(true);
   const [customTemplates, setCustomTemplates] = useState<CustomTemplate[]>([]);
   const [liveReviews, setLiveReviews] = useState<LiveReview[]>([]);
-  const [categoryStats, setCategoryStats] = useState<Record<string, number>>({});
 
   // Filter & Search
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -85,7 +85,6 @@ export default function AdminReviewsPage() {
       const data = await res.json();
       if (data.success) {
         setCustomTemplates(data.customTemplates || []);
-        setCategoryStats(data.categoryStats || {});
       }
 
       // Also fetch live customer reviews
@@ -130,6 +129,8 @@ export default function AdminReviewsPage() {
     })),
     ...allBuiltInReviews,
   ];
+  const categoryCount = (category: string) => allDisplayReviews.filter((item) => item.category.toLowerCase() === category.toLowerCase()).length;
+  const combinatorVariations = REVIEW_FRAGMENTS.openings.length * REVIEW_FRAGMENTS.bodies.length * REVIEW_FRAGMENTS.closings.length;
 
   // Filtering
   const filteredReviews = allDisplayReviews.filter((item) => {
@@ -288,14 +289,14 @@ Exceptional durability even after multiple washes. Worth every single rupee!`);
   };
 
   return (
-    <div className="p-6 sm:p-8 space-y-6 max-w-7xl mx-auto pb-16">
+    <div className="mx-auto max-w-7xl space-y-6 pb-16">
       {/* Top Header & Action Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold font-serif text-slate-900 tracking-tight">Review Library &amp; Monitoring</h1>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-[#5356EC] border border-indigo-100">
-              {allDisplayReviews.length} Ready Reviews
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Review library</h1>
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-[#008044] border border-indigo-100">
+              {allDisplayReviews.length} reviews ready
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
@@ -340,7 +341,7 @@ Exceptional durability even after multiple washes. Worth every single rupee!`);
               setUploadError(null);
               setUploadSuccess(null);
             }}
-            className="px-4 py-2 rounded-xl bg-[#5356EC] hover:bg-[#4346DB] text-white text-xs font-bold flex items-center gap-2 cursor-pointer shadow-sm transition-all"
+            className="px-4 py-2 rounded-xl bg-[#008044] hover:bg-[#00763F] text-white text-xs font-bold flex items-center gap-2 cursor-pointer shadow-sm transition-all"
           >
             <Upload className="w-4 h-4 stroke-[2.5]" />
             <span>Upload Reviews (Text / SQL)</span>
@@ -360,7 +361,7 @@ Exceptional durability even after multiple washes. Worth every single rupee!`);
           }`}
         >
           <Layers className="w-4 h-4 text-emerald-400" />
-          <span>Massive Review Library ({allDisplayReviews.length})</span>
+          <span>Review library ({allDisplayReviews.length})</span>
         </button>
 
         <button
@@ -396,7 +397,7 @@ Exceptional durability even after multiple washes. Worth every single rupee!`);
                 <ShoppingBag className="w-4 h-4 text-rose-500" />
               </div>
               <div className="text-2xl font-bold text-slate-900 font-mono">
-                {(categoryStats['Clothes Stores'] || 0) + (categoryStats['Perfume Stores'] || 0) || 44}
+                 {categoryCount('Clothes Stores') + categoryCount('Perfume Stores')}
               </div>
               <p className="text-[10px] text-slate-400 mt-0.5">Retail, fabrics &amp; scents</p>
             </div>
@@ -407,7 +408,7 @@ Exceptional durability even after multiple washes. Worth every single rupee!`);
                 <Building className="w-4 h-4 text-blue-500" />
               </div>
               <div className="text-2xl font-bold text-slate-900 font-mono">
-                {(categoryStats['Offices'] || 0) + (categoryStats['Real Estates'] || 0) || 30}
+                 {categoryCount('Offices') + categoryCount('Real Estates')}
               </div>
               <p className="text-[10px] text-slate-400 mt-0.5">Corporate &amp; properties</p>
             </div>
@@ -417,7 +418,7 @@ Exceptional durability even after multiple washes. Worth every single rupee!`);
                 <span className="text-[11px] font-semibold uppercase tracking-wider">Combinator Variations</span>
                 <Activity className="w-4 h-4 text-emerald-500" />
               </div>
-              <div className="text-2xl font-bold text-emerald-600 font-mono">64,000+</div>
+               <div className="text-2xl font-bold text-emerald-600 font-mono">{combinatorVariations.toLocaleString()}+</div>
               <p className="text-[10px] text-slate-400 mt-0.5">Unique blends per tenant</p>
             </div>
           </div>
@@ -446,7 +447,7 @@ Exceptional durability even after multiple washes. Worth every single rupee!`);
                       onClick={() => setSelectedCategory(tab.id)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-all ${
                         isSelected
-                          ? 'bg-[#5356EC] text-white shadow-xs'
+                          ? 'bg-[#008044] text-white shadow-xs'
                           : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200'
                       }`}
                     >
@@ -465,7 +466,7 @@ Exceptional durability even after multiple washes. Worth every single rupee!`);
                   placeholder="Search reviews by keyword..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                 />
               </div>
             </div>
@@ -598,7 +599,7 @@ Exceptional durability even after multiple washes. Worth every single rupee!`);
           <div className="bg-white rounded-3xl max-w-2xl w-full border border-slate-200 shadow-2xl p-6 sm:p-7 space-y-5">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-[#5356EC] flex items-center justify-center font-bold">
+                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-[#008044] flex items-center justify-center font-bold">
                   <Upload className="w-5 h-5" />
                 </div>
                 <div>
@@ -664,7 +665,7 @@ Exceptional durability even after multiple washes. Worth every single rupee!`);
                     <select
                       value={uploadCategory}
                       onChange={(e) => setUploadCategory(e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#5356EC]"
+                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#008044]"
                     >
                       <option value="Clothes Stores">Clothes Stores (Fashion &amp; Apparel)</option>
                       <option value="Perfume Stores">Perfume Stores (Fragrances &amp; Attar)</option>
@@ -687,7 +688,7 @@ Exceptional durability even after multiple washes. Worth every single rupee!`);
                         placeholder="e.g. Jewellery Stores"
                         value={customCategoryInput}
                         onChange={(e) => setCustomCategoryInput(e.target.value)}
-                        className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#5356EC]"
+                        className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#008044]"
                       />
                     </div>
                   )}
@@ -707,7 +708,7 @@ Exceptional durability even after multiple washes. Worth every single rupee!`);
                   type="file"
                   accept={uploadMode === 'sql' ? '.sql,.txt' : '.txt,.csv,.json'}
                   onChange={handleFileUpload}
-                  className="text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#5356EC] file:text-white cursor-pointer"
+                  className="text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#008044] file:text-white cursor-pointer"
                 />
               </div>
 
@@ -720,7 +721,7 @@ Exceptional durability even after multiple washes. Worth every single rupee!`);
                   <button
                     type="button"
                     onClick={handleLoadSample}
-                    className="text-[11px] font-bold text-[#5356EC] hover:underline cursor-pointer"
+                    className="text-[11px] font-bold text-[#008044] hover:underline cursor-pointer"
                   >
                     Paste Starter Sample
                   </button>
@@ -734,7 +735,7 @@ Exceptional durability even after multiple washes. Worth every single rupee!`);
                   }
                   value={textContent}
                   onChange={(e) => setTextContent(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-3 text-slate-900 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-[#5356EC]"
+                  className="w-full bg-white border border-slate-200 rounded-xl p-3 text-slate-900 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-[#008044]"
                 />
                 <p className="text-[10px] text-slate-400">
                   {uploadMode === 'sql'
@@ -757,7 +758,7 @@ Exceptional durability even after multiple washes. Worth every single rupee!`);
                 type="button"
                 disabled={isUploading || !textContent.trim()}
                 onClick={handleExecuteUpload}
-                className="px-5 py-2 rounded-xl bg-[#5356EC] hover:bg-[#4346DB] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-sm"
+                className="px-5 py-2 rounded-xl bg-[#008044] hover:bg-[#00763F] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-sm"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>{isUploading ? 'Uploading to Library…' : 'Upload to Library'}</span>

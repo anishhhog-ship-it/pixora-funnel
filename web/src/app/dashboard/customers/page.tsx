@@ -61,12 +61,12 @@ export default function CustomersPage() {
     <div className="space-y-6 animate-in fade-in duration-500 pb-10">
       {/* Header */}
       <PortalPageHeader
-        eyebrow="Relationship workspace"
-        title="Customer Directory"
-        description="Verified customer contacts captured through QR review funnels and private feedback channels."
+        eyebrow="Your customers"
+        title="Customers"
+        description="People who shared their contact details on your review page or in private feedback."
         actions={
           <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm">
-            Total Captured: <strong className="text-slate-900">{customers.length}</strong>
+            Total: <strong className="text-slate-900">{customers.length}</strong>
           </div>
         }
       />
@@ -79,7 +79,7 @@ export default function CustomersPage() {
           </div>
           <h3 className="text-xl font-bold text-gray-900 font-serif">No Customer Records Yet</h3>
           <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto">
-            When diners scan your QR code and submit their experience or private feedback, their contact information will automatically be saved to your private CRM.
+            When customers leave private feedback and share their contact details, they will appear here so you can follow up.
           </p>
           {activeBiz && (
             <div className="pt-2">
@@ -87,7 +87,7 @@ export default function CustomersPage() {
                 href={`/f/${activeBiz.slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B3D2E] text-white text-xs font-bold hover:bg-[#12543e] transition-colors"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#006B38] text-white text-xs font-bold hover:bg-[#005A30] transition-colors"
               >
                 <span>View Live Funnel</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -136,7 +136,7 @@ export default function CustomersPage() {
                     <tr key={c.customerId} className="hover:bg-gray-50/70 transition-colors">
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-full bg-[#0B3D2E]/10 text-[#0B3D2E] font-bold flex items-center justify-center shrink-0">
+                          <div className="w-8 h-8 rounded-full bg-[#006B38]/10 text-[#006B38] font-bold flex items-center justify-center shrink-0">
                             {c.name.charAt(0).toUpperCase()}
                           </div>
                           <div>

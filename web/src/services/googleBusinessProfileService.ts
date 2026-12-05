@@ -281,15 +281,27 @@ export const googleBusinessProfileService = {
   },
 
   /**
-  /**
    * Initiates Google OAuth 2.0 authorization code flow for Google Business Profile
    * Requesting https://www.googleapis.com/auth/business.manage with offline access.
    */
-  initiateOAuth: (businessId: string, returnUrl?: string) => {
-    if (typeof window !== 'undefined') {
-      const url = `/api/google/auth?businessId=${encodeURIComponent(businessId)}&returnUrl=${encodeURIComponent(returnUrl || window.location.pathname)}`;
-      window.location.href = url;
+  initiateOAuth: async (businessId: string, returnUrl?: string): Promise<void> => {
+    if (typeof window === 'undefined') return;
+    const target = returnUrl || window.location.pathname;
+    const url = `/api/google/auth?format=json&businessId=${encodeURIComponent(businessId)}&returnUrl=${encodeURIComponent(target)}`;
+    const { data: { session } } = await supabase.auth.getSession();
+    const res = await fetch(url, {
+      headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
+    });
+    const json = await res.json().catch(() => ({}));
+    if (json?.authUrl) {
+      window.location.href = json.authUrl;
+      return;
     }
+    if (json?.redirectUrl) {
+      window.location.href = json.redirectUrl;
+      return;
+    }
+    throw new Error(json?.error || 'Could not start Google connection. Please sign in again.');
   },
 
   /**
@@ -304,12 +316,41 @@ export const googleBusinessProfileService = {
     error?: string;
     errorType?: 'oauth_cancelled' | 'no_locations' | 'api_error';
   }> => {
+    if (!businessId?.trim()) {
+      return {
+        success: false,
+        status: 'connection_error',
+        locations: [],
+        error: 'A business must be selected before connecting Google Business Profile.',
+        errorType: 'api_error',
+      };
+    }
+
+    if (typeof window === 'undefined') {
+      return {
+        success: false,
+        status: 'connection_error',
+        locations: [],
+        error: 'Google Business Profile connection must be started in the browser.',
+        errorType: 'api_error',
+      };
+    }
+
+    try {
+      await googleBusinessProfileService.initiateOAuth(businessId, returnUrl);
+    } catch (err) {
+      return {
+        success: false,
+        status: 'connection_error',
+        locations: [],
+        error: err instanceof Error ? err.message : 'Could not start Google connection.',
+        errorType: 'api_error',
+      };
+    }
     return {
-      success: false,
-      status: 'not_connected',
+      success: true,
+      status: 'connecting',
       locations: [],
-      error: 'Thank you, but we are working on this feature! We will launch it soon — this is a beta version of the client dashboard.',
-      errorType: 'api_error',
     };
   },
 
@@ -452,9 +493,13 @@ export const googleBusinessProfileService = {
   }> => {
     try {
       if (typeof window !== 'undefined') {
+        const { data: { session } } = await supabase.auth.getSession();
         const res = await fetch('/api/google/reviews/reply', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+          },
           body: JSON.stringify(params),
         });
 
@@ -497,9 +542,13 @@ export const googleBusinessProfileService = {
   }> => {
     try {
       if (typeof window !== 'undefined') {
+        const { data: { session } } = await supabase.auth.getSession();
         const res = await fetch('/api/google/reviews/auto-reply', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+          },
           body: JSON.stringify({ businessId }),
         });
         const data = await res.json();

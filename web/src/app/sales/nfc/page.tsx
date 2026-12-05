@@ -96,25 +96,25 @@ export default function NfcFulfillmentPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <QrCode className="w-6 h-6 text-[#5356EC]" />
-            <span>NFC &amp; Physical Asset Fulfillment</span>
+            <QrCode className="w-6 h-6 text-[#008044]" />
+            <span>NFC &amp; QR</span>
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Manage custom printed NFC review cards, table display stands, and courier delivery tracking.
+            Printed NFC cards and table stands, and their delivery.
           </p>
         </div>
       </div>
 
       {loading ? (
         <div className="py-24 flex items-center justify-center">
-          <div className="w-8 h-8 border-4 border-[#5356EC] border-t-transparent rounded-full animate-spin" />
+          <div className="w-8 h-8 border-4 border-[#008044] border-t-transparent rounded-full animate-spin" />
         </div>
       ) : orders.length === 0 ? (
         <div className="bg-white border border-slate-200/90 rounded-2xl p-12 text-center space-y-3 shadow-xs">
-          <div className="w-12 h-12 bg-indigo-50 text-[#5356EC] rounded-2xl flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 bg-indigo-50 text-[#008044] rounded-2xl flex items-center justify-center mx-auto">
             <Truck className="w-6 h-6" />
           </div>
-          <h3 className="font-bold text-slate-900 text-base">No NFC physical orders pending</h3>
+          <h3 className="font-bold text-slate-900 text-base">No NFC orders to ship</h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
             When a salesperson converts a customer on a plan including NFC delivery, the shipping order will automatically populate here.
           </p>
@@ -145,7 +145,7 @@ export default function NfcFulfillmentPage() {
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-[#5356EC] border border-indigo-200 font-bold text-[11px]">
+                      <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-[#008044] border border-indigo-200 font-bold text-[11px]">
                         {ord.nfc_asset_type}
                       </span>
                     </td>
@@ -161,7 +161,7 @@ export default function NfcFulfillmentPage() {
                       {ord.courier_name || ord.tracking_number ? (
                         <div>
                           <p className="font-semibold text-slate-900">{ord.courier_name || 'Courier'}</p>
-                          <p className="text-[11px] font-mono text-[#5356EC] font-semibold">{ord.tracking_number}</p>
+                          <p className="text-[11px] font-mono text-[#008044] font-semibold">{ord.tracking_number}</p>
                         </div>
                       ) : (
                         <span className="text-slate-400 italic">No tracking info yet</span>
@@ -174,7 +174,7 @@ export default function NfcFulfillmentPage() {
                           ord.status === 'Delivered'
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : ord.status === 'Dispatched'
-                            ? 'bg-indigo-50 text-[#5356EC] border-indigo-200'
+                            ? 'bg-indigo-50 text-[#008044] border-indigo-200'
                             : ord.status === 'In Production'
                             ? 'bg-purple-50 text-purple-700 border-purple-200'
                             : 'bg-amber-50 text-amber-700 border-amber-200'
@@ -221,7 +221,7 @@ export default function NfcFulfillmentPage() {
                 <select
                   value={status}
                   onChange={(e) => setStatus(e.target.value as NfcOrderStatus)}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                 >
                   <option value="Ordered">Ordered (Awaiting Print)</option>
                   <option value="In Production">In Production (Printing Card / Stand)</option>
@@ -238,7 +238,7 @@ export default function NfcFulfillmentPage() {
                   placeholder="e.g. Blue Dart, Delhivery, DTDC"
                   value={courierName}
                   onChange={(e) => setCourierName(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                 />
               </div>
 
@@ -249,7 +249,7 @@ export default function NfcFulfillmentPage() {
                   placeholder="e.g. BLD928192831"
                   value={trackingNumber}
                   onChange={(e) => setTrackingNumber(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                 />
               </div>
 
@@ -264,7 +264,7 @@ export default function NfcFulfillmentPage() {
                 <button
                   type="submit"
                   disabled={updating}
-                  className="px-5 py-2 rounded-xl bg-[#5356EC] hover:bg-[#4346DB] text-white font-bold shadow-xs cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl bg-[#008044] hover:bg-[#00763F] text-white font-bold shadow-xs cursor-pointer disabled:opacity-50"
                 >
                   {updating ? 'Saving...' : 'Update Status'}
                 </button>

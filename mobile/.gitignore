@@ -9,6 +9,9 @@ dist/
 web-build/
 expo-env.d.ts
 
+# Release signing key and its passwords: never commit, back up privately (docs/ANDROID-SIGNING.md)
+/credentials/
+
 # Native
 .kotlin/
 *.orig.*

@@ -16,6 +16,7 @@ export async function GET(req: NextRequest) {
       fullName: session.fullName || 'Sales team member',
       email: session.email || '',
       isSuperAdmin: Boolean(session.isSuperAdmin),
+      isPlatformAdmin: Boolean(session.isPlatformAdmin),
     },
   });
 }

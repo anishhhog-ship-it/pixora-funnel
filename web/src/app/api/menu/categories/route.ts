@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { MenuCategory } from '@/types';
+import { authorizeBusinessRequest } from '@/services/businessAuthorization';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,8 +9,7 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-
 
 async function resolveBusinessId(supabase: any, rawIdOrSlug?: string | null): Promise<string | null> {
   if (!rawIdOrSlug) {
-    const { data: firstBiz } = await supabase.from('businesses').select('id').limit(1).maybeSingle();
-    return firstBiz?.id || null;
+    return null;
   }
 
   if (UUID_REGEX.test(rawIdOrSlug)) {
@@ -24,8 +24,8 @@ async function resolveBusinessId(supabase: any, rawIdOrSlug?: string | null): Pr
 
   if (bizBySlug?.id) return bizBySlug.id;
 
-  const { data: fallbackBiz } = await supabase.from('businesses').select('id').limit(1).maybeSingle();
-  return fallbackBiz?.id || null;
+  // Never resolve an unknown client identifier to an unrelated tenant.
+  return null;
 }
 
 export async function GET(req: NextRequest) {
@@ -104,6 +104,9 @@ export async function POST(req: NextRequest) {
     if (!targetBusinessId) {
       return NextResponse.json({ success: false, error: 'Valid business ID required' }, { status: 400 });
     }
+
+    const access = await authorizeBusinessRequest(req, targetBusinessId, { allowSales: true });
+    if (!access.ok) return access.response;
 
     // Ensure menu
     let { data: menu } = await supabaseAdmin

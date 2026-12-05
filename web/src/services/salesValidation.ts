@@ -62,3 +62,16 @@ export function isAllowedGoogleReviewUrl(value: unknown): value is string {
 export function isAllowedReviewDestinationUrl(value: unknown): value is string {
   return isAllowedGoogleReviewUrl(value) || isAllowedGoogleMapsUrl(value);
 }
+
+/**
+ * Quote a user-supplied value for a PostgREST `.or()` filter so commas,
+ * parentheses or dots in it cannot add extra filter clauses.
+ */
+export function quotePostgrestValue(value: string): string {
+  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+/** Escape ILIKE wildcards so user text matches literally. */
+export function escapeIlike(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}

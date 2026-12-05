@@ -2,22 +2,26 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase/client';
 import { getAdminBusinesses, extendBusinessTrial } from '@/services/adminService';
-import { Clock, Search, Filter, Crown, AlertTriangle } from 'lucide-react';
+import { Clock, Search, Filter, Crown, AlertTriangle, RefreshCw } from 'lucide-react';
+import { readableError } from '@/lib/readableError';
 
 export default function AdminTrialsPage() {
   const [businesses, setBusinesses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isExtendingId, setIsExtendingId] = useState<string | null>(null);
+  const [error, setError] = useState('');
 
   const loadData = async () => {
     try {
+      setError('');
+      setLoading(true);
       const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        const data = await getAdminBusinesses(session.access_token);
-        setBusinesses(data);
-      }
+      if (!session) throw new Error('Your admin session has expired.');
+      const data = await getAdminBusinesses(session.access_token);
+      setBusinesses(data);
     } catch (err) {
       console.error(err);
+      setError(readableError(err, 'Unable to load trials.'));
     } finally {
       setLoading(false);
     }
@@ -28,13 +32,14 @@ export default function AdminTrialsPage() {
     
     try {
       setIsExtendingId(businessId);
+      setError('');
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return;
+       if (!session) throw new Error('Your admin session has expired.');
       await extendBusinessTrial(session.access_token, businessId, 7);
       alert(`Successfully extended trial for ${businessName} by 7 days!`);
       await loadData(); // Refresh UI
     } catch (e: any) {
-      alert(`Failed to extend trial: ${e.message}`);
+      setError(e?.message || 'Failed to extend trial.');
     } finally {
       setIsExtendingId(null);
     }
@@ -46,13 +51,16 @@ export default function AdminTrialsPage() {
 
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-6 pb-12">
-      <div className="flex justify-between items-end">
+       <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-end">
         <div>
           <h1 className="text-[28px] font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            Trials & Plans
+            Trials
           </h1>
-          <p className="text-[15px] text-slate-500 mt-2">Monitor subscription statuses, expiring trials, and upgrades.</p>
-        </div>
+          <p className="text-[15px] text-slate-500 mt-2">Who is on a trial and when it ends.</p>
+         <button type="button" onClick={() => void loadData()} disabled={loading} className="inline-flex items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50"><RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />Refresh</button>
+       </div>
+
+       {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">

@@ -1,5 +1,33 @@
+import { timingSafeEqual } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
+import { verifyAdminAccess } from '@/services/adminService';
+
+/**
+ * SECURITY: this endpoint used to activate the most recent trial business on
+ * any unauthenticated POST. It now:
+ *   1. requires BANK_NOTIFICATION_SECRET (server env) via the
+ *      `x-pixora-webhook-secret` header, or a signed-in platform admin token
+ *      (the admin "simulate" button), and
+ *   2. never activates a business. Parsed notifications are only logged for
+ *      manual review until a verified payment gateway (Cashfree) replaces it.
+ */
+function secretMatches(provided: string, expected: string): boolean {
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+async function isAuthorizedNotification(req: NextRequest, bodySecret?: string): Promise<boolean> {
+  const expected = process.env.BANK_NOTIFICATION_SECRET || '';
+  const provided = req.headers.get('x-pixora-webhook-secret') || bodySecret || '';
+  if (expected.length >= 16 && provided && secretMatches(provided, expected)) return true;
+
+  const bearer = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+  if (!bearer) return false;
+  const admin = await verifyAdminAccess(bearer);
+  return admin.isAdmin;
+}
 
 interface NotificationPayload {
   title?: string;
@@ -17,6 +45,10 @@ export async function POST(req: NextRequest) {
   try {
     const rawBody = await req.json().catch(() => ({}));
     const payload: NotificationPayload = rawBody;
+
+    if (!(await isAuthorizedNotification(req, typeof payload.secret === 'string' ? payload.secret : undefined))) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
 
     const text = payload.message || payload.body || payload.text || payload.title || '';
     const sender = payload.sender || payload.packageName || 'PhonePe / Bank SMS';
@@ -58,66 +90,35 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 3. Log notification in Supabase audit / logs if available
-    const supabase = getSupabaseAdminClient();
-    let matchedBusiness: any = null;
-
-    if (supabase) {
-      try {
-        // Query recent trial / pending businesses waiting for payment
-        const { data: businesses } = await (supabase as any)
-          .from('businesses')
-          .select('id, name, slug, status, owner_id')
-          .order('created_at', { ascending: false })
-          .limit(20);
-
-        // If there's an active order or recent business, activate the most relevant business
-        if (businesses && businesses.length > 0) {
-          // Find trial business
-          const pendingBiz = businesses.find((b: any) => b.status === 'trial' || b.status !== 'active') || businesses[0];
-          if (pendingBiz) {
-            matchedBusiness = pendingBiz;
-            // Activate in Supabase
-            await (supabase as any)
-              .from('businesses')
-               .update({ status: 'active', plan_status: 'active', trial_expires_at: null })
-              .eq('id', pendingBiz.id);
-
-            await (supabase as any)
-              .from('trials')
-              .update({ status: 'cancelled' })
-              .eq('business_id', pendingBiz.id)
-              .eq('status', 'active');
-          }
-        }
-
-        // Store notification record in admin_audit_logs or orders
-        await (supabase as any).from('admin_audit_logs').insert({
-          action: 'PAYMENT_NOTIFICATION_RECEIVED',
-          entity_type: 'PAYMENT',
-          metadata: {
-            text,
-            amount,
-            utr,
-            sender,
-            matchedBusinessId: matchedBusiness?.id,
-            timestamp: new Date().toISOString(),
-          },
-        }).catch(() => null);
-      } catch (dbErr) {
-        console.warn('Database notification sync error:', dbErr);
-      }
+    // 3. Record the notification for manual admin review. A bank SMS is not
+    // proof of which customer paid, so it must never activate a business.
+    try {
+      const supabase = getSupabaseAdminClient();
+      const { error: logError } = await (supabase as any).from('system_logs').insert({
+        level: 'info',
+        source: 'payments.bank-notification',
+        message: 'Bank payment notification received (pending manual review)',
+        context: {
+          text: String(text).slice(0, 1000),
+          amount: typeof amount === 'number' && Number.isFinite(amount) ? amount : null,
+          utr: utr ? String(utr).slice(0, 32) : null,
+          sender: String(sender).slice(0, 120),
+        },
+      });
+      if (logError) console.warn('Bank notification log error:', logError.message);
+    } catch (dbErr) {
+      console.warn('Bank notification log error:', dbErr);
     }
 
     return NextResponse.json({
       success: true,
-      message: '✓ Bank notification processed successfully.',
+      message: 'Notification recorded for manual review. No account was activated.',
       parsed: {
         amount,
         utr,
         sender,
         text,
-        matchedBusiness: matchedBusiness ? { id: matchedBusiness.id, name: matchedBusiness.name } : null,
+        matchedBusiness: null,
       },
     });
   } catch (error: any) {

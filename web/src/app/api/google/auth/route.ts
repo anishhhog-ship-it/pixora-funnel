@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { signOAuthState } from '@/lib/encryption';
+import { authorizeBusinessRequest } from '@/services/businessAuthorization';
 
 export const dynamic = 'force-dynamic';
 
@@ -7,7 +8,10 @@ export async function GET(req: NextRequest) {
   try {
     const searchParams = req.nextUrl.searchParams;
     const businessId = searchParams.get('businessId');
-    const returnUrl = searchParams.get('returnUrl') || '/dashboard/settings';
+    const requestedReturnUrl = searchParams.get('returnUrl') || '/dashboard/settings';
+    const returnUrl = requestedReturnUrl.startsWith('/') && !requestedReturnUrl.startsWith('//')
+      ? requestedReturnUrl
+      : '/dashboard/settings';
 
     if (!businessId) {
       return NextResponse.json(
@@ -16,16 +20,28 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    // SECURITY: only an owner/member (or platform admin) of this business may
+    // start a Google connection for it. The browser fetches this route with its
+    // bearer token (format=json) and then navigates to the returned authUrl.
+    const wantsJson = searchParams.get('format') === 'json';
+    const access = await authorizeBusinessRequest(req, businessId);
+    if (!access.ok) {
+      if (wantsJson) return access.response;
+      const deniedUrl = new URL(returnUrl, req.nextUrl.origin);
+      deniedUrl.searchParams.set('google_status', 'requires_auth');
+      deniedUrl.searchParams.set('google_message', 'Sign in as the business owner to connect Google.');
+      return NextResponse.redirect(deniedUrl.toString());
+    }
+
     const clientId = process.env.GOOGLE_CLIENT_ID || '';
 
-    // Feature is under active preparation for launch - inform user gracefully during Beta
-    const targetUrl = new URL(returnUrl, req.nextUrl.origin);
-    targetUrl.searchParams.set('google_status', 'beta_feature');
-    targetUrl.searchParams.set(
-      'google_message',
-      'Thank you, but we are working on this feature! We will launch it soon — this is a beta version of the client dashboard.'
-    );
-    return NextResponse.redirect(targetUrl.toString());
+    if (!clientId) {
+      const targetUrl = new URL(returnUrl, req.nextUrl.origin);
+      targetUrl.searchParams.set('google_status', 'credentials_missing');
+      targetUrl.searchParams.set('google_message', 'Server Google OAuth credentials are not configured.');
+      if (wantsJson) return NextResponse.json({ success: false, redirectUrl: targetUrl.toString(), error: 'Google OAuth is not configured.' }, { status: 503 });
+      return NextResponse.redirect(targetUrl.toString());
+    }
 
     const defaultRedirect = `${req.nextUrl.origin}/api/google/callback`;
     const redirectUri = process.env.GOOGLE_REDIRECT_URI || defaultRedirect;
@@ -33,6 +49,7 @@ export async function GET(req: NextRequest) {
     // Sign the OAuth state with HMAC to prevent tampering and CSRF
     const statePayload = {
       businessId,
+      userId: access.userId,
       returnUrl,
       timestamp: Date.now(),
     };
@@ -52,6 +69,7 @@ export async function GET(req: NextRequest) {
     authUrl.searchParams.set('include_granted_scopes', 'true');
     authUrl.searchParams.set('state', state);
 
+    if (wantsJson) return NextResponse.json({ success: true, authUrl: authUrl.toString() });
     return NextResponse.redirect(authUrl.toString());
   } catch (error: any) {
     console.error('Error initiating Google OAuth:', error);

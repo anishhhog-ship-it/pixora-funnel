@@ -141,9 +141,9 @@ export default function AnalyticsPage() {
       {/* Top Header */}
       <PortalCard className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
         <div>
-          <h1 className="text-2xl font-serif font-bold text-gray-900">Analytics & Insights</h1>
+          <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-[#0B0F0C] sm:text-[30px]">Analytics</h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-            Real-time traffic telemetry, customer review conversions, and digital menu engagement.
+            Scans, reviews and menu views for your business.
           </p>
         </div>
 
@@ -229,9 +229,9 @@ export default function AnalyticsPage() {
           <div className="w-16 h-16 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
             <BarChart3 className="w-8 h-8" />
           </div>
-          <h3 className="text-xl font-bold text-gray-900 font-serif">No Analytics Telemetry Yet</h3>
+          <h3 className="text-xl font-semibold text-[#0B0F0C]">No visits yet</h3>
           <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto">
-            Your business dashboard is connected and ready. As soon as visitors scan your QR stands, open your {terminology.isFood ? 'menu' : 'catalogue'}, or submit ratings, detailed graphs will render here automatically.
+            As soon as customers scan your QR, open your {terminology.isFood ? 'menu' : 'catalogue'}, or submit ratings, detailed graphs will render here automatically.
           </p>
           {activeBiz && (
             <div className="pt-2">
@@ -239,7 +239,7 @@ export default function AnalyticsPage() {
                 href={`/f/${activeBiz.slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B3D2E] text-white text-xs font-bold hover:bg-[#12543e] transition-colors"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#006B38] text-white text-xs font-bold hover:bg-[#005A30] transition-colors"
               >
                 <span>Preview Public Funnel Link</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -253,7 +253,7 @@ export default function AnalyticsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Rating Distribution */}
             <PortalCard className="p-6 lg:col-span-6">
-              <h3 className="font-bold text-gray-900 mb-1" style={{ fontFamily: "'Playfair Display', serif" }}>
+              <h3 className="font-bold text-gray-900 mb-1" style={{ fontFamily: 'var(--font-sans)' }}>
                 Review Ratings Breakdown
               </h3>
               <p className="text-xs text-gray-400 mb-4">Distribution across verified Google reviews</p>
@@ -278,7 +278,7 @@ export default function AnalyticsPage() {
                             className="h-full rounded-full transition-all" 
                             style={{ 
                               width: `${pct}%`, 
-                              background: stars >= 4 ? '#0B3D2E' : stars === 3 ? '#F59E0B' : '#EF4444' 
+                              background: stars >= 4 ? '#006B38' : stars === 3 ? '#F59E0B' : '#EF4444' 
                             }} 
                           />
                         </div>
@@ -293,7 +293,7 @@ export default function AnalyticsPage() {
 
             {/* Menu Performance */}
             <PortalCard className="p-6 lg:col-span-6">
-              <h3 className="font-bold text-gray-900 mb-1" style={{ fontFamily: "'Playfair Display', serif" }}>
+              <h3 className="font-bold text-gray-900 mb-1" style={{ fontFamily: 'var(--font-sans)' }}>
                 {terminology.isFood ? 'Menu Catalog Summary' : 'Product & Service Catalogue Summary'}
               </h3>
               <p className="text-xs text-gray-400 mb-4">Live items available to customers</p>
@@ -315,7 +315,7 @@ export default function AnalyticsPage() {
                           </span>
                         )}
                       </div>
-                      <span className="font-bold text-[#0B3D2E]">₹{item.price}</span>
+                      <span className="font-bold text-[#006B38]">₹{item.price}</span>
                     </div>
                   ))}
                 </div>

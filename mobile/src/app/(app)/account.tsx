@@ -142,8 +142,18 @@ export default function AccountScreen() {
   };
 
   const confirmSignOut = () => Alert.alert('Sign out of Pixora Funnel?', 'You can sign back in with the same account at any time.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: () => void signOut() }]);
-  const requestDeletion = () => Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Pixora Funnel account deletion request')}&body=${encodeURIComponent(`Please help me request deletion of the Pixora Funnel account for ${user?.email || ''}.`)}`);
   const openWeb = (path: string) => Linking.openURL(`${API_URL}${path}`);
+  // Google Play requires an in-app way to request deletion; the web page also works without email set up.
+  const deletionEmail = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Delete my Pixora Funnel account')}&body=${encodeURIComponent(`Please delete my Pixora Funnel account and its data. Account email: ${user?.email || ''}`)}`;
+  const requestDeletion = () => Alert.alert(
+    'Delete your account?',
+    'We delete your account, businesses, review pages and feedback within 30 days of confirming your request. How would you like to send it?',
+    [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Open web page', onPress: () => void openWeb('/delete-account') },
+      { text: 'Email request', style: 'destructive', onPress: () => void Linking.openURL(deletionEmail).catch(() => openWeb('/delete-account')) },
+    ],
+  );
 
   return <ScrollView style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}><PageHeader title="Account" subtitle="Your Pixora Funnel profile and business settings." />
     <Card style={styles.profileCard}><View style={styles.profileTop}><View style={styles.avatar}><Text style={styles.avatarText}>{initials(fullName || user?.email)}</Text></View><View style={styles.profileCopy}><Text style={styles.profileName}>{fullName || 'Pixora account'}</Text><Text style={styles.profileEmail}>{user?.email || 'Email not available'}</Text></View><TouchableOpacity accessibilityRole="button" accessibilityLabel="Edit profile" onPress={() => setIsEditing((value) => !value)} style={styles.editButton}><Pencil color={colors.blue} size={16} /></TouchableOpacity></View>{isEditing ? <View style={styles.editForm}><Text style={styles.label}>Full name</Text><TextInput value={fullName} onChangeText={setFullName} placeholder="Your name" placeholderTextColor={colors.muted} style={styles.input} /><Text style={styles.label}>Phone</Text><TextInput value={phone} onChangeText={setPhone} placeholder="Optional phone number" placeholderTextColor={colors.muted} keyboardType="phone-pad" style={styles.input} /><PrimaryButton label={isSaving ? 'Saving…' : 'Save profile'} onPress={() => void saveProfile()} disabled={isSaving} icon={<Check color="#fff" size={16} />} /></View> : null}</Card>
@@ -181,44 +191,44 @@ const styles = StyleSheet.create({
   completionCard: { marginBottom: 20 },
   completionHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   completionCopy: { flex: 1 },
-  completionTitle: { color: colors.ink, fontSize: 16, fontWeight: '900' },
+  completionTitle: { color: colors.ink, fontSize: 16, fontWeight: '700' },
   completionBody: { color: colors.body, fontSize: 12, lineHeight: 18, marginTop: 4 },
-  completionPercent: { color: colors.blue, fontSize: 20, fontWeight: '900' },
+  completionPercent: { color: colors.blue, fontSize: 20, fontWeight: '700' },
   progressTrack: { height: 9, borderRadius: 6, backgroundColor: '#DCEBFF', overflow: 'hidden', marginTop: 15 },
   progressFill: { height: '100%', borderRadius: 6, backgroundColor: colors.blue },
   completionCta: { minHeight: 42, marginTop: 12, borderRadius: 13, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
-  completionCtaText: { color: colors.blue, fontSize: 13, fontWeight: '900' },
+  completionCtaText: { color: colors.blue, fontSize: 13, fontWeight: '700' },
   businessEditor: { marginBottom: 22 },
-  editorTitle: { color: colors.ink, fontSize: 18, fontWeight: '900' },
+  editorTitle: { color: colors.ink, fontSize: 18, fontWeight: '700' },
   editorHint: { color: colors.body, fontSize: 12, lineHeight: 18, marginTop: 5, marginBottom: 4 },
   field: { marginTop: 11 },
   fieldRow: { flexDirection: 'row', gap: 10 },
   halfField: { flex: 1 },
-  fieldLabel: { color: colors.ink, fontSize: 12, fontWeight: '800', marginBottom: 7 },
+  fieldLabel: { color: colors.ink, fontSize: 12, fontWeight: '600', marginBottom: 7 },
   profileTop: { flexDirection: 'row', alignItems: 'center' },
   avatar: { width: 52, height: 52, borderRadius: 19, backgroundColor: colors.blueSoft, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: colors.blue, fontSize: 17, fontWeight: '900' },
+  avatarText: { color: colors.blue, fontSize: 17, fontWeight: '700' },
   profileCopy: { flex: 1, marginLeft: 12 },
-  profileName: { color: colors.ink, fontSize: 17, fontWeight: '900' },
+  profileName: { color: colors.ink, fontSize: 17, fontWeight: '700' },
   profileEmail: { color: colors.body, fontSize: 12, marginTop: 4 },
   editButton: { width: 40, height: 40, borderRadius: 13, backgroundColor: colors.blueSoft, alignItems: 'center', justifyContent: 'center' },
   editForm: { marginTop: 18, gap: 8 },
-  label: { color: colors.ink, fontSize: 12, fontWeight: '800', marginTop: 5 },
+  label: { color: colors.ink, fontSize: 12, fontWeight: '600', marginTop: 5 },
   input: { minHeight: 48, borderRadius: radii.button, borderWidth: 1, borderColor: colors.border, backgroundColor: '#fff', paddingHorizontal: 13, color: colors.ink, fontSize: 14 },
   errorBanner: { borderRadius: 12, backgroundColor: colors.dangerSoft, padding: 11, marginTop: 13 },
   errorText: { color: colors.danger, fontSize: 12, lineHeight: 17, fontWeight: '700' },
   savedBanner: { minHeight: 40, borderRadius: 12, backgroundColor: colors.mint, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 13 },
-  savedText: { color: colors.mintText, fontSize: 12, fontWeight: '800' },
-  sectionTitle: { color: colors.ink, fontSize: 18, fontWeight: '900', marginBottom: 12 },
+  savedText: { color: colors.mintText, fontSize: 12, fontWeight: '600' },
+  sectionTitle: { color: colors.ink, fontSize: 18, fontWeight: '700', marginBottom: 12 },
   infoRow: { minHeight: 51, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   infoLabel: { color: colors.body, fontSize: 13 },
-  infoValue: { color: colors.ink, fontSize: 13, fontWeight: '800', maxWidth: '58%', textAlign: 'right' },
+  infoValue: { color: colors.ink, fontSize: 13, fontWeight: '600', maxWidth: '58%', textAlign: 'right' },
   rowBorder: { borderBottomWidth: 1, borderBottomColor: colors.border },
   statusRow: { minHeight: 69, flexDirection: 'row', alignItems: 'center', gap: 11, borderBottomWidth: 1, borderBottomColor: colors.border },
   statusRowLast: { borderBottomWidth: 0 },
   statusIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: colors.blueSoft, alignItems: 'center', justifyContent: 'center' },
   statusCopy: { flex: 1 },
-  rowTitle: { color: colors.ink, fontSize: 13, fontWeight: '900' },
+  rowTitle: { color: colors.ink, fontSize: 13, fontWeight: '700' },
   rowBody: { color: colors.body, fontSize: 11, lineHeight: 16, marginTop: 3 },
   linkCard: { paddingVertical: 4, marginBottom: 22 },
   accountLink: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 11 },

@@ -8,7 +8,7 @@ const TEMPLATES = [
     slug: 'classic',
     name: 'Classic Minimalist',
     category: 'Universal / Corporate',
-    color: '#5356EC',
+    color: '#008044',
     description: 'Clean high-converting review funnel suitable for retail stores, showrooms, and business services.',
     features: ['5-Star Quick Touch', 'Private Feedback Routing', 'Google Direct Redirect'],
   },
@@ -32,7 +32,7 @@ const TEMPLATES = [
     slug: 'salon',
     name: 'Luxury Salon & Spa',
     category: 'Beauty / Wellness / Spas',
-    color: '#7C3AED',
+    color: '#00763F',
     description: 'Vibrant boutique aesthetics highlighting stylist hospitality, clean ambience, and 5-star ratings.',
     features: ['Service Category Tags', 'Stylist Compliment Helper', 'One-Tap Google Maps Rating'],
   },
@@ -40,7 +40,7 @@ const TEMPLATES = [
     slug: 'sports',
     name: 'Sports Goods & Fitness Gear',
     category: 'Sports & Fitness Equipment',
-    color: '#0284C7',
+    color: '#008044',
     description: 'High-impact athletic design highlighting cricket bats, tennis rackets, match balls & sporting gear.',
     features: ['Bat & Racket Feedback', 'Sports Durability Sentiment', 'One-Tap Google Maps Rating'],
   },
@@ -56,7 +56,7 @@ const TEMPLATES = [
     slug: 'perfumes',
     name: 'Luxury Perfume & Attar Boutique',
     category: 'Perfume, Fragrance & Attar Boutique',
-    color: '#D4AF37',
+    color: '#8FCB3A',
     description: 'High-end fragrance aesthetic for artisanal Dehn Al Oud, French extraits, pure attars & gift discovery boxes.',
     features: ['Longevity & Sillage Topics', 'Oud & Extrait Sentiment', '88,000+ AI Review Combinations'],
   },
@@ -67,11 +67,11 @@ export default function DemoTemplatesPage() {
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
       <div>
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-          <Palette className="w-6 h-6 text-[#5356EC]" />
-          <span>Review Funnel Demo Templates</span>
+          <Palette className="w-6 h-6 text-[#008044]" />
+          <span>Templates</span>
         </h1>
         <p className="text-xs text-slate-500 mt-1">
-          Curated industry-tailored funnel styles ready for instant salesperson demonstration.
+          Ready-made review page styles for each kind of business. Pick one to start a demo.
         </p>
       </div>
 
@@ -108,7 +108,7 @@ export default function DemoTemplatesPage() {
               <span className="text-xs font-semibold text-slate-400">Slug: {tmpl.slug}</span>
               <Link
                 href={`/sales/demo-builder?cat=${encodeURIComponent(tmpl.category)}`}
-                className="px-4 py-2.5 rounded-xl bg-[#5356EC] hover:bg-[#4346DB] text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors"
+                className="px-4 py-2.5 rounded-xl bg-[#008044] hover:bg-[#00763F] text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Use Template in Demo</span>

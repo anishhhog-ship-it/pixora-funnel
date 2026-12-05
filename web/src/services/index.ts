@@ -7,6 +7,9 @@ import {
   getFunnelBackground,
   getCategoryConfidence,
   getAllCategories,
+  businessTypeSuggestions,
+  resolveBusinessType,
+  getReviewTopics,
   isFoodAndDiningBusiness,
   getCatalogTerminology,
   BUSINESS_CATEGORIES,
@@ -19,6 +22,7 @@ import {
 } from '@/config/businessCategories';
 
 import { isDemoMode } from '@/config/env';
+import { trackAcquisitionEvent } from '@/lib/acquisitionClient';
 export { isDemoMode } from '@/config/env';
 
 import { authService } from './authService';
@@ -26,17 +30,13 @@ export { authService } from './authService';
 export { trialService } from './trialService';
 import { resolveBusinessPlanStatus } from './businessAccess';
 export { funnelService } from './funnelService';
-export { onboardingService } from './onboardingService';
 export { replyService } from './replyService';
 import { statsService } from './statsService';
-import { getTrialWindow } from './trialContract';
 export { statsService } from './statsService';
 export type { PlatformStats } from './statsService';
 export { googleBusinessProfile, googleBusinessProfileService } from './googleBusinessProfileService';
 export type { GoogleBusinessLocation, GoogleBusinessAccount, GoogleConnectionStatus, GoogleConnectionInfo } from './googleBusinessProfileService';
-export { googlePlacesService } from './googlePlacesService';
-export type { GoogleBusinessDetails } from './googlePlacesService';
-export type { OnboardingState } from './onboardingService';
+export type { GoogleBusinessDetails } from '@/types';
 export { notificationService } from './notificationService';
 export type { NotificationItem } from './notificationService';
 export { supportService } from './supportService';
@@ -46,6 +46,9 @@ export {
   getFunnelBackground,
   getCategoryConfidence,
   getAllCategories,
+  businessTypeSuggestions,
+  resolveBusinessType,
+  getReviewTopics,
   isFoodAndDiningBusiness,
   getCatalogTerminology,
   BUSINESS_CATEGORIES,
@@ -55,6 +58,18 @@ export type { BusinessCategoryConfig, CategoryOverlayConfig, CategoryImageOption
 
 // Helper for local storage access
 const isBrowser = typeof window !== 'undefined';
+
+/** JSON headers plus the signed-in user's bearer token for protected API routes. */
+async function authJsonHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+  } catch {
+    // Unauthenticated: the API will answer 401.
+  }
+  return headers;
+}
 const BIZ_STORAGE_KEY = 'pixora_custom_businesses';
 const REVIEWS_STORAGE_KEY = 'pixora_custom_reviews';
 const QR_STORAGE_KEY = 'pixora_custom_qrs';
@@ -699,7 +714,6 @@ export const businessService = {
     const logo = params.logoUrl || preset.logo;
     const tagline = params.tagline || catConfig.description || preset.tagline;
 
-    const { expiresAt: trialExpiresAt } = getTrialWindow();
 
     const currentUser = authService.getCurrentUser();
     const ownerId = params.ownerId || params.userId || currentUser?.id;
@@ -729,15 +743,16 @@ export const businessService = {
             cover_image_url: coverImage,
             primary_color: params.primaryColor || '#0B3D2E',
             secondary_color: params.secondaryColor || '#D4AF37',
-             status: 'trial',
-             plan_status: 'trial',
-             trial_expires_at: trialExpiresAt,
+             status: 'draft',
+             plan_status: 'draft',
+             trial_expires_at: null,
           })
           .select('id')
           .single();
 
         if (!error && bData) {
           businessId = bData.id;
+          if (isBrowser) void trackAcquisitionEvent('business_profile_created', { businessId: bData.id });
 
           // 1. Create Funnel
           await supabase.from('funnels').insert({
@@ -748,6 +763,7 @@ export const businessService = {
             smart_review_enabled: true,
             menu_enabled: true,
           });
+          if (isBrowser) void trackAcquisitionEvent('funnel_draft_created', { businessId });
 
           // 2. Create Default Single QR Code
           await supabase.from('qr_codes').insert([
@@ -838,8 +854,8 @@ export const businessService = {
       phone: params.phone || currentUser?.phone || '',
       email: ownerEmail,
       menuEnabled: true,
-      planStatus: 'trial',
-      trialExpiresAt,
+      planStatus: 'draft',
+      trialExpiresAt: undefined,
       qrScans: 0,
       reviewsCount: 0,
       createdAt: new Date().toISOString(),
@@ -1568,7 +1584,7 @@ export const menuService = {
     try {
       const res = await fetch('/api/menu/categories', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await authJsonHeaders(),
         body: JSON.stringify({ businessId, name }),
       });
       if (res.ok) {
@@ -1685,7 +1701,7 @@ export const menuService = {
     try {
       const res = await fetch('/api/menu', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await authJsonHeaders(),
         body: JSON.stringify({ itemId: item.itemId, businessId: item.businessId, item }),
       });
       if (res.ok) {
@@ -1747,7 +1763,7 @@ export const menuService = {
     try {
       const res = await fetch('/api/menu', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await authJsonHeaders(),
         body: JSON.stringify({ businessId: item.businessId, item }),
       });
       if (res.ok) {
@@ -1823,6 +1839,7 @@ export const menuService = {
     try {
       await fetch(`/api/menu?itemId=${encodeURIComponent(itemId)}`, {
         method: 'DELETE',
+        headers: await authJsonHeaders(),
       });
     } catch (e) {
       console.warn('Could not delete menu item via API:', e);
@@ -1876,18 +1893,22 @@ export const analyticsService = {
     if (isSupabaseConfigured() && !businessId.startsWith('biz_')) {
       try {
         // Query real aggregated counts
-        const [qrRes, reviewsRes, eventsRes] = await Promise.all([
+        // Counted in the database: fetching rows would stop at 1,000.
+        const countEvents = (types: string[]) => supabase.from('analytics_events')
+          .select('id', { count: 'exact', head: true }).eq('business_id', businessId).in('event_type', types);
+        const [qrRes, reviewsRes, menuRes, submissionsRes] = await Promise.all([
           supabase.from('qr_events').select('*', { count: 'exact', head: true }).eq('business_id', businessId),
           supabase.from('google_reviews').select('*', { count: 'exact', head: true }).eq('business_id', businessId),
-          supabase.from('analytics_events').select('event_type').eq('business_id', businessId),
+          countEvents(['menu_view']),
+          // "Funnel submissions": customers who went on to Google or sent private
+          // feedback. experience_started is kept for events saved before Dec 2026.
+          countEvents(['google_clicked', 'negative_feedback_resolved', 'experience_started']),
         ]);
 
         const qrCount = qrRes.count || 0;
         const reviewsCount = reviewsRes.count || 0;
-        const events = eventsRes.data || [];
-
-        const menuViews = events.filter((e: any) => e.event_type === 'menu_view').length;
-        const reviewSubmissions = events.filter((e: any) => e.event_type === 'experience_started').length;
+        const menuViews = menuRes.count || 0;
+        const reviewSubmissions = submissionsRes.count || 0;
 
         return {
           googleReviews: reviewsCount,
@@ -1956,18 +1977,24 @@ export const analyticsService = {
     };
   },
 
-  trackEvent: async (eventName: string, payload: any) => {
-    if (isSupabaseConfigured() && payload?.businessId && !payload.businessId.startsWith('biz_')) {
-      try {
-        await supabase.from('analytics_events').insert({
-          business_id: payload.businessId,
-          session_id: payload.sessionId || null,
-          event_type: eventName,
-          metadata: payload,
-        });
-      } catch (e) {}
+  /**
+   * Review-page events. Sent to /api/analytics/event, which finds the business
+   * from the slug, checks the event and saves it; browsers cannot write to the
+   * analytics tables directly. keepalive lets the request finish when the
+   * customer leaves for Google.
+   */
+  trackEvent: async (eventName: string, payload: { slug?: string; [key: string]: unknown } = {}) => {
+    if (!isBrowser || !payload.slug) return;
+    try {
+      await fetch('/api/analytics/event', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...payload, type: eventName }),
+        keepalive: true,
+      });
+    } catch {
+      // Analytics must never interrupt the customer.
     }
-    console.log(`[Analytics Event] ${eventName}`, payload);
   },
 
   getAnalytics: async (businessId: string): Promise<Analytics> => {

@@ -281,7 +281,21 @@ export default function StorePage() {
         <p><strong>Order requests are pending admin review.</strong> No payment is collected in this dashboard. Pixora support will confirm stock, artwork and the next payment step after submission.</p>
       </div>
 
-      {error && (
+      {products.length === 0 && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 className="text-base font-semibold text-slate-950">Order NFC cards and stands on WhatsApp</h2>
+          <p className="mt-1 text-sm leading-relaxed text-slate-600">Send us your business name and what you need (NFC tap cards, acrylic QR stands or a bundle). We will confirm the price, your printed design and delivery.</p>
+          <a
+            href={`https://wa.me/919257378047?text=${encodeURIComponent(`Hi Pixora, I want to order NFC cards/stands for ${business.name} (${business.slug}).`)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl bg-black px-4 text-sm font-semibold text-white"
+          >
+            Order on WhatsApp
+          </a>
+        </div>
+      )}
+      {error && products.length > 0 && (
         <div className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800" role="alert">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
           <p>{error}</p>
@@ -294,6 +308,7 @@ export default function StorePage() {
         </div>
       )}
 
+      {products.length > 0 && (<>
       <section aria-labelledby="catalog-title">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div>
@@ -369,6 +384,7 @@ export default function StorePage() {
           )}
         </PortalCard>
       </div>
+      </>)}
 
       <section aria-labelledby="orders-title">
         <div className="mb-3 flex items-center justify-between gap-3"><div><h2 id="orders-title" className="text-base font-bold text-slate-950">Your order requests</h2><p className="mt-1 text-xs text-slate-500">Track pending requests and fulfilment updates from Pixora.</p></div></div>

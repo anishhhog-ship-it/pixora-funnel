@@ -1,0 +1,40 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "pixora-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "web",
+        "run",
+        "start",
+        "--",
+        "-p",
+        "3000"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "pixora-admin-preview",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8090",
+        "--directory",
+        "admin-app/dist-preview"
+      ],
+      "port": 8090
+    },
+    {
+      "name": "pixora-admin-live",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "admin-app/scripts/serve-live.mjs",
+        "admin-app/dist-live"
+      ],
+      "port": 8091
+    }
+  ]
+}

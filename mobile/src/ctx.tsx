@@ -12,6 +12,8 @@ interface AuthContextValue {
   isLoading: boolean;
   error: string | null;
   signIn: (email: string, password: string) => Promise<void>;
+  /** Creates an account; resolves "confirm-email" when the email must be confirmed first. */
+  signUp: (email: string, password: string) => Promise<"signed-in" | "confirm-email">;
   sendPasswordReset: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -72,6 +74,17 @@ export function SessionProvider({ children }: PropsWithChildren) {
         throw signInError;
       }
       router.replace('/');
+    },
+    signUp: async (email, password) => {
+      setError(null);
+      if (!isMobileSupabaseConfigured()) throw new Error('Supabase is not configured for this build.');
+      const clean = email.trim().toLowerCase();
+      const { data, error: signUpError } = await supabase.auth.signUp({ email: clean, password, options: { data: { full_name: clean.split('@')[0] } } });
+      if (signUpError) throw new Error(/already registered|already exists/i.test(signUpError.message) ? 'You already have an account with this email. Log in instead.' : signUpError.message);
+      if (data.user && data.user.identities?.length === 0) throw new Error('You already have an account with this email. Log in instead.');
+      if (!data.session) return 'confirm-email';
+      router.replace('/setup');
+      return 'signed-in';
     },
     sendPasswordReset: async (email) => {
       setError(null);

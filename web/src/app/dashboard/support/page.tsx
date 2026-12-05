@@ -1,10 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import {
-  Headphones,
   MessageSquare,
   PhoneCall,
   Mail,
@@ -12,28 +9,22 @@ import {
   Send,
   CheckCircle2,
   Clock,
-  AlertTriangle,
   ChevronDown,
   ChevronUp,
   ExternalLink,
-  ShieldCheck,
   FileText,
   Sparkles,
   Search,
-  Check,
-  Smartphone,
-  QrCode,
-  Star,
   RefreshCw,
   HelpCircle,
   PhoneForwarded,
   ArrowRight
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { businessService, authService, supportService } from '@/services';
+import { businessService, supportService } from '@/services';
 import { SupportTicket, CallbackRequest } from '@/services/supportService';
 import { Business } from '@/types';
-import { PortalErrorState } from '@/components/client-portal/PortalUI';
+import { PortalErrorState, PortalLoadingState } from '@/components/client-portal/PortalUI';
 
 const FAQS = [
   {
@@ -63,9 +54,6 @@ const FAQS = [
 ];
 
 export default function ClientSupportPage() {
-  const searchParams = useSearchParams();
-  const queryBiz = searchParams.get('business');
-
   const [activeBusiness, setActiveBusiness] = useState<Business | null>(null);
   const [activeTab, setActiveTab] = useState<'ticket' | 'my-tickets' | 'callback'>('ticket');
   
@@ -83,6 +71,8 @@ export default function ClientSupportPage() {
   const [isLoadingTickets, setIsLoadingTickets] = useState(false);
   const [ticketLoadError, setTicketLoadError] = useState<string | null>(null);
   const [ticketSearch, setTicketSearch] = useState('');
+  const [isInitializing, setIsInitializing] = useState(true);
+  const [initializationError, setInitializationError] = useState<string | null>(null);
 
   // Callback form state
   const [callbackName, setCallbackName] = useState('');
@@ -91,27 +81,12 @@ export default function ClientSupportPage() {
   const [callbackQuery, setCallbackQuery] = useState('');
   const [isSubmittingCallback, setIsSubmittingCallback] = useState(false);
   const [callbackSuccess, setCallbackSuccess] = useState<CallbackRequest | null>(null);
+  const [submissionError, setSubmissionError] = useState<string | null>(null);
 
   // FAQ accordion state
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
-  useEffect(() => {
-    async function initBiz() {
-      const biz = await businessService.getActiveBusiness();
-      setActiveBusiness(biz);
-      if (biz?.phone) {
-        setContactPhone(biz.phone);
-        setCallbackPhone(biz.phone);
-      }
-      if (biz?.name) {
-        setCallbackName(biz.name);
-      }
-      loadTickets(biz?.id);
-    }
-    initBiz();
-  }, []);
-
-  const loadTickets = async (bizId?: string) => {
+  async function loadTickets(bizId?: string) {
     setIsLoadingTickets(true);
     setTicketLoadError(null);
     try {
@@ -123,20 +98,44 @@ export default function ClientSupportPage() {
     } finally {
       setIsLoadingTickets(false);
     }
-  };
+  }
+
+  useEffect(() => {
+    async function initBiz() {
+      try {
+        const biz = await businessService.getActiveBusiness();
+        setActiveBusiness(biz);
+        if (biz?.phone) {
+          setContactPhone(biz.phone);
+          setCallbackPhone(biz.phone);
+        }
+        if (biz?.name) {
+          setCallbackName(biz.name);
+        }
+        await loadTickets(biz?.businessId || biz?.id);
+      } catch (error) {
+        console.error('Failed to initialize support workspace:', error);
+        setInitializationError('Support workspace is temporarily unavailable.');
+      } finally {
+        setIsInitializing(false);
+      }
+    }
+    initBiz();
+  }, []);
 
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!subject.trim() || !description.trim()) return;
 
     setIsSubmittingTicket(true);
+    setSubmissionError(null);
     try {
       const fullDesc = contactPhone 
         ? `${description}\n\n[Contact Phone: ${contactPhone}]`
         : description;
 
       const created = await supportService.createTicket({
-        businessId: activeBusiness?.id,
+        businessId: activeBusiness?.businessId || activeBusiness?.id,
         subject,
         description: fullDesc,
         category,
@@ -146,9 +145,10 @@ export default function ClientSupportPage() {
       setTicketSuccess(created);
       setSubject('');
       setDescription('');
-      await loadTickets(activeBusiness?.id);
+      await loadTickets(activeBusiness?.businessId || activeBusiness?.id);
     } catch (err) {
       console.error('Failed to submit ticket:', err);
+      setSubmissionError(err instanceof Error ? err.message : 'Failed to submit the support ticket. Please try again.');
     } finally {
       setIsSubmittingTicket(false);
     }
@@ -159,9 +159,10 @@ export default function ClientSupportPage() {
     if (!callbackPhone.trim()) return;
 
     setIsSubmittingCallback(true);
+    setSubmissionError(null);
     try {
       const res = await supportService.requestCallback({
-        businessId: activeBusiness?.id,
+        businessId: activeBusiness?.businessId || activeBusiness?.id,
         name: callbackName || activeBusiness?.name || 'Valued Client',
         phone: callbackPhone,
         preferredTime: callbackSlot,
@@ -172,10 +173,13 @@ export default function ClientSupportPage() {
       setCallbackQuery('');
     } catch (err) {
       console.error('Failed to request callback:', err);
+      setSubmissionError(err instanceof Error ? err.message : 'Failed to request a callback. Please try again.');
     } finally {
       setIsSubmittingCallback(false);
     }
   };
+
+  const currentBusinessId = activeBusiness?.businessId || activeBusiness?.id;
 
   const filteredTickets = tickets.filter(t => 
     t.subject.toLowerCase().includes(ticketSearch.toLowerCase()) ||
@@ -188,23 +192,29 @@ export default function ClientSupportPage() {
     `Hello Pixora Support Team! I need assistance with my client account for "${businessName}" (Slug: ${activeBusiness?.slug || ''}).`
   )}`;
 
+  if (isInitializing) {
+    return <PortalLoadingState label="Loading support workspace" />;
+  }
+
+  if (initializationError) {
+    return <PortalErrorState description={initializationError} onRetry={() => window.location.reload()} />;
+  }
+
   return (
     <div className="max-w-6xl mx-auto space-y-8 animate-fadeIn pb-12">
       {/* Top Hero Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 p-6 sm:p-8 text-white shadow-xl border border-slate-700/60">
-        <div className="absolute right-0 top-0 translate-x-12 -translate-y-12 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="relative overflow-hidden rounded-3xl bg-[#0B0F0C] p-6 sm:p-8 text-white">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Priority Support Online · Avg reply &lt; 5 mins</span>
+              <span>Help from the Pixora team</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Client Support &amp; Helpdesk
+              Help &amp; support
             </h1>
             <p className="text-slate-300 text-xs sm:text-sm max-w-xl leading-relaxed">
-              Have questions about your NFC cards, Google reviews, AI auto-replies, or QR table stands? 
-              Our team is ready to assist you 24/7.
+              Questions about your review page, QR stands, NFC cards or payment? Message us on WhatsApp or call, and we will help you.
             </p>
           </div>
 
@@ -244,7 +254,7 @@ export default function ClientSupportPage() {
             </span>
           </div>
           <p className="text-xs text-slate-500 mb-4 leading-relaxed">
-            Direct chat with your dedicated account manager for setup &amp; hardware queries.
+            Chat with the Pixora team about setup, payments and hardware.
           </p>
           <a
             href={whatsappHelpUrl}
@@ -389,8 +399,9 @@ export default function ClientSupportPage() {
                   </button>
                 </div>
               </div>
-            ) : (
+             ) : (
               <form onSubmit={handleCreateTicket} className="space-y-5">
+                {submissionError && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">{submissionError}</div>}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Category Selector */}
                   <div>
@@ -518,7 +529,7 @@ export default function ClientSupportPage() {
 
               <button
                 type="button"
-                onClick={() => loadTickets(activeBusiness?.id)}
+                onClick={() => loadTickets(currentBusinessId)}
                 disabled={isLoadingTickets}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
               >
@@ -531,7 +542,7 @@ export default function ClientSupportPage() {
               <PortalErrorState
                 className="min-h-[260px] border-0 shadow-none"
                 description={ticketLoadError}
-                onRetry={() => loadTickets(activeBusiness?.id)}
+                onRetry={() => loadTickets(currentBusinessId)}
               />
             ) : filteredTickets.length === 0 ? (
               <div className="text-center py-12 px-4 rounded-2xl bg-slate-50 border border-dashed border-slate-200">
@@ -626,8 +637,9 @@ export default function ClientSupportPage() {
                   Schedule Another Callback
                 </button>
               </div>
-            ) : (
+             ) : (
               <form onSubmit={handleRequestCallback} className="space-y-4 max-w-xl">
+                {submissionError && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">{submissionError}</div>}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                     Your Name / Contact Person

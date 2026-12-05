@@ -174,7 +174,7 @@ export default function CustomerMenuPage() {
 
   if (isLoading) {
     return (
-      <div className="-mt-8 min-h-screen w-full rounded-t-3xl bg-[#FDFBF7] px-5 pb-12 pt-8" role="status" aria-live="polite">
+      <div className="-mt-8 min-h-screen w-full rounded-t-3xl bg-[#F7F8F5] px-5 pb-12 pt-8" role="status" aria-live="polite">
         <div className="mx-auto max-w-2xl space-y-5">
           <div className="flex items-center justify-between">
             <div className="h-10 w-10 rounded-full bg-slate-200 funnel-skeleton" />
@@ -194,7 +194,7 @@ export default function CustomerMenuPage() {
 
   if (loadError || !business) {
     return (
-      <div className="-mt-8 flex min-h-[60vh] w-full items-center justify-center rounded-t-3xl bg-[#FDFBF7] px-5 py-12">
+      <div className="-mt-8 flex min-h-[60vh] w-full items-center justify-center rounded-t-3xl bg-[#F7F8F5] px-5 py-12">
         <div className="mx-auto max-w-sm rounded-3xl border border-slate-200 bg-white p-7 text-center shadow-lg" role="alert">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
             <UtensilsCrossed className="h-6 w-6" aria-hidden="true" />
@@ -209,7 +209,7 @@ export default function CustomerMenuPage() {
 
   if (!isMenuEnabled) {
     return (
-      <div className="-mt-8 flex min-h-[60vh] w-full items-center justify-center rounded-t-3xl bg-[#FDFBF7] px-5 py-12">
+      <div className="-mt-8 flex min-h-[60vh] w-full items-center justify-center rounded-t-3xl bg-[#F7F8F5] px-5 py-12">
         <div className="mx-auto max-w-sm rounded-3xl border border-slate-200 bg-white p-7 text-center shadow-lg" role="status">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
             <UtensilsCrossed className="h-6 w-6" aria-hidden="true" />
@@ -233,18 +233,18 @@ export default function CustomerMenuPage() {
   const otherItems = filteredItems.filter(i => !i.isBestseller);
 
   return (
-    <div className="relative z-20 -mt-8 min-h-screen w-full rounded-t-3xl bg-[#FDFBF7] pb-24 pt-4 shadow-[0_-10px_40px_rgba(0,0,0,0.14)]">
+    <div className="relative z-20 -mt-8 min-h-screen w-full rounded-t-3xl bg-[#F7F8F5] pb-24 pt-4 shadow-[0_-10px_40px_rgba(0,0,0,0.14)]">
       
       {/* Toast Notification */}
       {toastMsg && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-[#0B3D2E] text-white px-5 py-3 rounded-full text-xs font-semibold shadow-2xl flex items-center gap-2 animate-in fade-in slide-in-from-top-4 duration-300">
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-[#006B38] text-white px-5 py-3 rounded-full text-xs font-semibold shadow-2xl flex items-center gap-2 animate-in fade-in slide-in-from-top-4 duration-300">
           <Check className="w-4 h-4 text-emerald-400" />
           <span>{toastMsg}</span>
         </div>
       )}
 
       {/* Sticky Header with Search */}
-      <div className="sticky top-0 z-30 border-b border-gray-100 bg-[#FDFBF7]/94 px-5 pb-5 pt-4 backdrop-blur-xl">
+      <div className="sticky top-0 z-30 border-b border-gray-100 bg-[#F7F8F5]/94 px-5 pb-5 pt-4 backdrop-blur-xl">
         <div className="flex items-center justify-between mb-3">
           <button 
             type="button" 
@@ -260,8 +260,8 @@ export default function CustomerMenuPage() {
             size="sm" 
             className={`funnel-focus-ring rounded-full shadow-sm transition-all hover:-translate-y-0.5 cursor-pointer font-semibold text-xs ${
               saved 
-                ? 'bg-[#0B3D2E] text-white border-transparent' 
-                : 'border-[#0B3D2E] text-[#0B3D2E] bg-white hover:bg-emerald-50'
+                ? 'bg-[#006B38] text-white border-transparent' 
+                : 'border-[#006B38] text-[#006B38] bg-white hover:bg-emerald-50'
             }`}
             aria-pressed={saved}
             onClick={handleSaveMenu}
@@ -280,7 +280,7 @@ export default function CustomerMenuPage() {
           </Button>
         </div>
 
-        <h2 className="mb-1 font-serif text-3xl font-bold leading-tight text-[#0B3D2E]">
+        <h2 className="mb-1 font-serif text-3xl font-bold leading-tight text-[#006B38]">
           <span className="text-gray-900">Our</span> {terminology.publicPageHeading}
         </h2>
         <p className="text-xs text-gray-600 mb-4 max-w-[320px] line-clamp-2">
@@ -313,23 +313,23 @@ export default function CustomerMenuPage() {
               aria-pressed={activeCategory === cat.categoryId}
               aria-label={`Show ${cat.name}`}
               className={`funnel-focus-ring group flex flex-shrink-0 cursor-pointer flex-col items-center rounded-xl px-2 transition-all ${
-                activeCategory === cat.categoryId ? 'text-[#0B3D2E]' : 'text-gray-500'
+                activeCategory === cat.categoryId ? 'text-[#006B38]' : 'text-gray-500'
               }`}
             >
               <div className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-1.5 transition-all ${
                 activeCategory === cat.categoryId 
-                  ? 'bg-[#0B3D2E] text-white shadow-md scale-105' 
+                  ? 'bg-[#006B38] text-white shadow-md scale-105' 
                   : 'bg-[#F2ECE4] text-gray-700 hover:bg-[#E6DCCF]'
               }`}>
                 <CategoryIcon name={cat.name} className="w-5 h-5" />
               </div>
               <span className={`text-[11px] font-semibold text-center whitespace-nowrap ${
-                activeCategory === cat.categoryId ? 'text-[#0B3D2E] font-bold' : 'text-gray-600'
+                activeCategory === cat.categoryId ? 'text-[#006B38] font-bold' : 'text-gray-600'
               }`}>
                 {cat.name}
               </span>
               {activeCategory === cat.categoryId && (
-                <div className="h-1 w-6 bg-[#0B3D2E] mt-1 rounded-full"></div>
+                <div className="h-1 w-6 bg-[#006B38] mt-1 rounded-full"></div>
               )}
             </button>
           ))}
@@ -391,7 +391,7 @@ export default function CustomerMenuPage() {
                 <button 
                   type="button" 
                   onClick={() => { setSearchQuery(''); setActiveCategory('cat_all'); }} 
-                  className="funnel-focus-ring mt-4 rounded-full px-4 py-1.5 text-xs font-semibold text-[#0B3D2E] bg-emerald-50 hover:bg-emerald-100"
+                  className="funnel-focus-ring mt-4 rounded-full px-4 py-1.5 text-xs font-semibold text-[#006B38] bg-emerald-50 hover:bg-emerald-100"
                 >
                   Clear filters
                 </button>
@@ -415,7 +415,7 @@ export default function CustomerMenuPage() {
 
       {/* Floating Bottom Quick Action Bar on Mobile */}
       <div className="fixed bottom-4 left-4 right-4 z-40 max-w-md mx-auto">
-        <div className="bg-[#0B3D2E] text-white rounded-2xl p-3 shadow-2xl backdrop-blur-lg flex items-center justify-between border border-emerald-700/50">
+        <div className="bg-[#006B38] text-white rounded-2xl p-3 shadow-2xl backdrop-blur-lg flex items-center justify-between border border-emerald-700/50">
           <div className="flex items-center gap-2.5 min-w-0 pr-2">
             <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
               <Smartphone className="w-4 h-4 text-emerald-300" />
@@ -435,7 +435,7 @@ export default function CustomerMenuPage() {
             className={`rounded-xl px-3.5 py-1.5 text-xs font-bold shrink-0 transition-transform active:scale-95 cursor-pointer ${
               saved 
                 ? 'bg-emerald-500 text-white' 
-                : 'bg-white text-[#0B3D2E] hover:bg-emerald-50'
+                : 'bg-white text-[#006B38] hover:bg-emerald-50'
             }`}
           >
             {saved ? (
@@ -464,7 +464,7 @@ export default function CustomerMenuPage() {
             {/* Header */}
             <div className="flex justify-between items-start mb-4">
               <div className="flex items-center gap-3">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#0B3D2E] to-[#12543e] text-white flex items-center justify-center shadow-md font-serif text-2xl font-bold shrink-0">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#006B38] to-[#005A30] text-white flex items-center justify-center shadow-md font-serif text-2xl font-bold shrink-0">
                   {business.logo && business.logo !== '/placeholder.png' ? (
                     <img src={business.logo} alt={business.name} className="w-full h-full object-cover rounded-2xl" />
                   ) : (
@@ -473,7 +473,7 @@ export default function CustomerMenuPage() {
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] uppercase font-bold tracking-wider text-[#0B3D2E] bg-green-50 px-2 py-0.5 rounded-full">
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-[#006B38] bg-green-50 px-2 py-0.5 rounded-full">
                       Mobile App
                     </span>
                   </div>
@@ -506,7 +506,7 @@ export default function CustomerMenuPage() {
               <div className="mb-5">
                 <Button 
                   onClick={handleSaveMenu}
-                  className="w-full h-12 bg-[#0B3D2E] hover:bg-[#12543e] text-white rounded-2xl font-bold text-sm shadow-lg flex items-center justify-center gap-2"
+                  className="w-full h-12 bg-[#006B38] hover:bg-[#005A30] text-white rounded-2xl font-bold text-sm shadow-lg flex items-center justify-center gap-2"
                 >
                   <Download className="w-4 h-4" />
                   Tap to Install App Now
@@ -573,7 +573,7 @@ export default function CustomerMenuPage() {
               </Button>
               <Button 
                 onClick={handleConfirmSaved}
-                className="flex-1 rounded-2xl h-11 bg-[#0B3D2E] hover:bg-[#12543e] text-white text-xs font-bold shadow-md"
+                className="flex-1 rounded-2xl h-11 bg-[#006B38] hover:bg-[#005A30] text-white text-xs font-bold shadow-md"
               >
                 <Check className="w-4 h-4 mr-1.5 text-emerald-400" />
                 Done! Mark as Saved
@@ -606,7 +606,7 @@ export default function CustomerMenuPage() {
                 <X className="w-4 h-4" />
               </button>
               {selectedItemDetail.isBestseller && (
-                <div className="absolute bottom-3 left-3 bg-[#D4AF37] text-white text-xs font-bold px-2.5 py-1 rounded-lg flex items-center shadow-md">
+                <div className="absolute bottom-3 left-3 bg-[#8FCB3A] text-white text-xs font-bold px-2.5 py-1 rounded-lg flex items-center shadow-md">
                   <Star className="w-3.5 h-3.5 mr-1 fill-white" /> Bestseller
                 </div>
               )}
@@ -616,7 +616,7 @@ export default function CustomerMenuPage() {
                 <h3 className="font-serif font-bold text-gray-900 text-lg leading-tight">
                   {selectedItemDetail.name}
                 </h3>
-                <span className="font-bold text-[#0B3D2E] text-lg shrink-0 ml-2">
+                <span className="font-bold text-[#006B38] text-lg shrink-0 ml-2">
                   ₹{selectedItemDetail.price}
                 </span>
               </div>
@@ -625,7 +625,7 @@ export default function CustomerMenuPage() {
               </p>
               <Button 
                 onClick={() => setSelectedItemDetail(null)}
-                className="w-full rounded-2xl bg-[#0B3D2E] text-white text-xs font-bold h-11"
+                className="w-full rounded-2xl bg-[#006B38] text-white text-xs font-bold h-11"
               >
                 Back to Catalogue
               </Button>
@@ -672,7 +672,7 @@ function MenuItemCard({
           <Heart className={`w-3.5 h-3.5 ${isFavorite ? 'fill-current' : ''}`} />
         </button>
         {item.isBestseller && (
-          <div className="absolute top-2 left-2 bg-[#D4AF37] text-white text-[9px] font-bold px-2 py-0.5 rounded-md flex items-center shadow-xs">
+          <div className="absolute top-2 left-2 bg-[#8FCB3A] text-white text-[9px] font-bold px-2 py-0.5 rounded-md flex items-center shadow-xs">
             <Star className="w-2.5 h-2.5 mr-1 fill-white" /> Bestseller
           </div>
         )}
@@ -680,7 +680,7 @@ function MenuItemCard({
       <div className="flex flex-grow flex-col p-3">
         <h4 className="font-bold text-xs text-gray-900 leading-tight mb-1 line-clamp-1">{item.name}</h4>
         <div className="flex items-center gap-1 mb-1">
-          <span className="font-bold text-[#0B3D2E] text-xs">₹{item.price}</span>
+          <span className="font-bold text-[#006B38] text-xs">₹{item.price}</span>
         </div>
         <p className="text-[10px] text-gray-500 line-clamp-2 leading-relaxed mt-auto">
           {item.description || 'Delicious offering prepared with care.'}

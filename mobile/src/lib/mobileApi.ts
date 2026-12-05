@@ -152,3 +152,36 @@ export function getStoreOrders(accessToken: string): Promise<StoreOrdersResponse
     })),
   }));
 }
+
+/** A business read from a pasted Google Maps share link (free lookup on the server). */
+export interface MapsListing {
+  name: string;
+  placeId: string;
+  reviewUrl: string;
+  mapsUrl: string;
+  city: string;
+}
+
+export function readMapsLink(accessToken: string, link: string): Promise<{ success: true; place: MapsListing }> {
+  return request('/api/places/from-link', accessToken, { method: 'POST', body: JSON.stringify({ link }) });
+}
+
+export interface CreateBusinessInput {
+  name: string;
+  category: string;
+  city: string;
+  phone?: string;
+  placeId?: string;
+  mapsUrl?: string;
+  reviewLink?: string;
+}
+
+/** Creates the owner's business as a free preview (same route as the website onboarding). */
+export function createBusiness(accessToken: string, input: CreateBusinessInput): Promise<{ success: true; business: { id: string; slug: string; name: string } }> {
+  return request('/api/onboarding/business', accessToken, { method: 'POST', body: JSON.stringify(input) });
+}
+
+/** Saves this device's push token so the owner gets alerts and offers. */
+export function savePushToken(accessToken: string, input: { token: string; platform: string }): Promise<{ success: true }> {
+  return request('/api/mobile/push-token', accessToken, { method: 'POST', body: JSON.stringify(input) });
+}

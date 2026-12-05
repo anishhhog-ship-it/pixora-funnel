@@ -14,37 +14,6 @@ export interface NotificationItem {
 
 const NOTIFICATIONS_STORAGE_KEY = 'pixora_client_notifications';
 
-// Default seed notifications from Admin Panel so clients have realistic data out of the box
-const DEFAULT_SEED_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: 'notif_admin_welcome',
-    title: '🎉 Welcome to Pixora Funnel Platform',
-    message: 'Your Google review conversion system is now live. Share your QR code and set up NFC cards to start collecting 5-star ratings.',
-    type: 'admin_broadcast',
-    read: false,
-    link: '/dashboard/qr',
-    createdAt: new Date(Date.now() - 3600000 * 2).toISOString(),
-  },
-  {
-    id: 'notif_admin_system',
-    title: '📢 Admin Announcement: New WhatsApp Support Channel',
-    message: 'Our priority 24/7 dedicated support team is now available via WhatsApp and direct hotline in your new Support & Helpdesk center.',
-    type: 'admin_broadcast',
-    read: false,
-    link: '/dashboard/support',
-    createdAt: new Date(Date.now() - 3600000 * 5).toISOString(),
-  },
-  {
-    id: 'notif_nfc_guide',
-    title: '💳 NFC Card Activation Ready',
-    message: 'NFC Smart Tap Cards can now be configured and linked directly to your Google Review funnel.',
-    type: 'system',
-    read: true,
-    link: '/dashboard/qr',
-    createdAt: new Date(Date.now() - 3600000 * 24).toISOString(),
-  }
-];
-
 export const notificationService = {
   /**
    * Retrieves notifications for a business, combining live Supabase records
@@ -84,17 +53,15 @@ export const notificationService = {
     if (typeof window !== 'undefined') {
       try {
         const stored = localStorage.getItem(NOTIFICATIONS_STORAGE_KEY);
-        let localList: NotificationItem[] = stored ? JSON.parse(stored) : [];
+        const localList: NotificationItem[] = stored ? JSON.parse(stored) : [];
 
-        // If local list is empty, initialize with default seed notifications
-        if (localList.length === 0) {
-          localList = DEFAULT_SEED_NOTIFICATIONS;
-          localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, JSON.stringify(localList));
-        }
+        const scopedLocalList = businessId
+          ? localList.filter((notification) => !notification.businessId || notification.businessId === businessId)
+          : localList;
 
         // Merge cloud & local (deduplicate by id)
         const map = new Map<string, NotificationItem>();
-        [...cloudNotifications, ...localList].forEach(item => {
+        [...cloudNotifications, ...scopedLocalList].forEach(item => {
           if (!map.has(item.id)) {
             map.set(item.id, item);
           }
@@ -108,7 +75,7 @@ export const notificationService = {
       }
     }
 
-    return cloudNotifications.length > 0 ? cloudNotifications : DEFAULT_SEED_NOTIFICATIONS;
+    return cloudNotifications;
   },
 
   /**
@@ -158,7 +125,9 @@ export const notificationService = {
         const stored = localStorage.getItem(NOTIFICATIONS_STORAGE_KEY);
         if (stored) {
           const list: NotificationItem[] = JSON.parse(stored);
-          const updated = list.map(item => ({ ...item, read: true }));
+          const updated = businessId
+            ? list.map(item => (!item.businessId || item.businessId === businessId ? { ...item, read: true } : item))
+            : list.map(item => ({ ...item, read: true }));
           localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, JSON.stringify(updated));
         }
       } catch (e) {}
@@ -197,6 +166,7 @@ export const notificationService = {
           message: payload.message,
           type: newNotif.type,
           read: false,
+          link: payload.link || null,
         });
       } catch (e) {
         console.warn('Could not insert notification into Supabase:', e);

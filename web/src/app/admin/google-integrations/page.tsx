@@ -3,23 +3,26 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase/client';
 import { getAdminIntegrations, verifyAdminIntegration } from '@/services/adminService';
 import { RefreshCw, Search, CheckCircle2, AlertCircle, ExternalLink } from 'lucide-react';
+import { readableError } from '@/lib/readableError';
 
 export default function AdminGoogleIntegrationsPage() {
   const [integrations, setIntegrations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [isResyncing, setIsResyncing] = useState<string | null>(null);
+  const [error, setError] = useState('');
 
   const loadData = async () => {
     try {
       setLoading(true);
+      setError('');
       const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        const data = await getAdminIntegrations(session.access_token);
-        setIntegrations(data);
-      }
+      if (!session) throw new Error('Your admin session has expired.');
+      const data = await getAdminIntegrations(session.access_token);
+      setIntegrations(data);
     } catch (err) {
-      console.error(err);
+      console.error('Unable to load Google integrations', err);
+      setError(readableError(err, 'Unable to load Google integrations.'));
     } finally {
       setLoading(false);
     }
@@ -31,6 +34,7 @@ export default function AdminGoogleIntegrationsPage() {
 
   const handleResync = async (id: string, businessId: string) => {
     setIsResyncing(id);
+    setError('');
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('Your admin session has expired.');
@@ -38,6 +42,7 @@ export default function AdminGoogleIntegrationsPage() {
       setIntegrations((current) => current.map((integration) => integration.business_id === businessId ? { ...integration, status: updated.status, last_synced_at: updated.last_synced_at } : integration));
     } catch (err) {
       console.error('Unable to verify Google integration', err);
+      setError(readableError(err, 'Unable to verify Google integration.'));
     } finally {
       setIsResyncing(null);
     }
@@ -55,7 +60,7 @@ export default function AdminGoogleIntegrationsPage() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
         <div>
           <h1 className="text-2xl sm:text-[28px] font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            Google Integrations Monitoring
+            Google links
           </h1>
           <p className="text-sm text-slate-500 mt-1">
             Real-time verification and connection status of Google Places &amp; Business profiles across all registered businesses.
@@ -71,6 +76,8 @@ export default function AdminGoogleIntegrationsPage() {
           <span>Refresh Status</span>
         </button>
       </div>
+
+      {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
 
       <div className="flex items-center gap-3 bg-white px-3.5 py-2 rounded-xl border border-slate-200 max-w-md shadow-2xs">
         <Search className="w-4 h-4 text-slate-400 shrink-0" />

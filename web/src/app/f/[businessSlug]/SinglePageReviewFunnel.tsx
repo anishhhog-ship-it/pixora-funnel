@@ -32,6 +32,7 @@ import { businessService, analyticsService, reviewEngine } from '@/services';
 import { getCatalogTerminology, getFunnelBackground, getReviewTopics, normalizeBusinessCategory } from '@/config/businessCategories';
 import { Business } from '@/types';
 import { getPublicRatingRoute } from '@/services/ratingRouting';
+import { leftForGoogleRecently, markLeftForGoogle } from '@/services/funnelReturn';
 
 // Official Google 'G' 4-color SVG
 function GoogleGLogo({ className = "w-6 h-6" }: { className?: string }) {
@@ -101,6 +102,26 @@ export function resolveBusinessTopics(biz: Business): string[] {
   }
 
   return Array.from(new Map(resolvedTopics.map((topic) => [topic.toLowerCase(), topic])).values()).slice(0, 6);
+}
+
+/**
+ * Asks the server for an AI draft based on this customer's stars, topic and
+ * typed words. Returns null on any problem so the pre-written review is used.
+ */
+async function fetchAiDraft(slug: string, rating: number, topic: string, notes: string): Promise<string | null> {
+  try {
+    const res = await fetch('/api/reviews/draft', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug, rating, topic, notes }),
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    return typeof json.review === 'string' ? json.review : null;
+  } catch {
+    return null;
+  }
 }
 
 export default function SinglePageReviewFunnel({
@@ -175,7 +196,12 @@ export default function SinglePageReviewFunnel({
         excludeList.push(reviewText);
       }
 
-      const suggestions = await reviewEngine.generateReviewSuggestions(
+      // The first review on page load is always pre-written. AI runs only when
+      // the customer has chosen stars, then taps a topic or asks for another.
+      const aiDraft = bizContext || !rating ? null : await fetchAiDraft(businessSlug, rating, topicHighlight, hasManuallyEdited ? reviewText : '');
+      if (generationVersionRef.current !== requestVersion) return;
+
+      const suggestions = aiDraft ? [aiDraft] : await reviewEngine.generateReviewSuggestions(
         topicHighlight,
         currentBiz.name || 'this business',
         currentBiz.category,
@@ -213,9 +239,34 @@ export default function SinglePageReviewFunnel({
       console.warn('Error in review generation:', err);
       setGenerationError('Review assistance is currently unavailable. You can write your review directly.');
     } finally {
-      setIsGenerating(false);
+      // A newer tap may still be loading; only the latest request ends the spinner.
+      if (generationVersionRef.current === requestVersion) setIsGenerating(false);
     }
   };
+
+  // Coming back from Google (tab switch, back button or an in-app browser
+  // reload) shows the thank-you screen instead of the posting instructions.
+  useEffect(() => {
+    const showThankYou = () => router.replace(`/f/${businessSlug}/thank-you`);
+    if (leftForGoogleRecently(businessSlug)) {
+      showThankYou();
+      return;
+    }
+    let wentAway = false;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') wentAway = true;
+      else if (wentAway && leftForGoogleRecently(businessSlug)) showThankYou();
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted && leftForGoogleRecently(businessSlug)) showThankYou();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, [businessSlug, router]);
 
   // 2. Load business data & configured topics
   useEffect(() => {
@@ -465,6 +516,8 @@ export default function SinglePageReviewFunnel({
     } catch (e) {
       console.warn('Could not open window directly:', e);
     }
+
+    markLeftForGoogle(businessSlug);
 
     // If popup blocker intervened
     if (!openedWindow || openedWindow.closed || typeof openedWindow.closed === 'undefined') {
@@ -758,7 +811,7 @@ export default function SinglePageReviewFunnel({
         )}
 
         {/* ── SECTION D: Review Editor Card ── */}
-        <div className="mb-5 rounded-2xl border border-blue-100/90 bg-[#F0F7FF] p-4 sm:p-4.5">
+        <div className="mb-5 rounded-2xl border border-blue-100/90 bg-[#F4FEE7] p-4 sm:p-4.5">
           <div className="flex items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-2.5">
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 text-blue-600 shrink-0">

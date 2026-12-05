@@ -303,6 +303,7 @@ export default function AdminPaymentsPage() {
         body: JSON.stringify({ orderId, businessId, businessName }),
       });
       const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Payment approval could not be saved.');
 
       // 2. Update local service
       await paymentGatewayService.approveOrder(orderId);
@@ -325,7 +326,7 @@ export default function AdminPaymentsPage() {
 
     try {
       // 1. Call API endpoint
-      await fetch('/api/payments/reject', {
+      const response = await fetch('/api/payments/reject', {
         method: 'POST',
         headers: { ...(await adminHeaders()), 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -335,6 +336,8 @@ export default function AdminPaymentsPage() {
           businessName: rejectingOrder.businessName,
         }),
       });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Payment rejection could not be saved.');
 
       // 2. Update local service
       await paymentGatewayService.rejectOrder(rejectingOrder.id, finalReason);
@@ -428,7 +431,7 @@ export default function AdminPaymentsPage() {
     try {
       const res = await fetch('/api/payments/bank-notification', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await adminHeaders()) },
         body: JSON.stringify({
           message: simText,
           sender: simSender,
@@ -549,13 +552,13 @@ export default function AdminPaymentsPage() {
         <div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold uppercase tracking-wider mb-2">
             <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-            <span>Admin Payment Control &amp; Approvals Module</span>
+            <span>Money</span>
           </div>
           <h1 className="text-[28px] font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-            Payment Approvals &amp; Gateway
+            Payments
           </h1>
           <p className="text-[14px] text-slate-500 mt-1 max-w-2xl">
-             Review customer UPI transactions, verify submitted UTR numbers, and activate lifetime business licenses with 1-click approvals.
+             Check UPI payments against your bank, approve them by UTR number, and the business goes live.
           </p>
         </div>
 

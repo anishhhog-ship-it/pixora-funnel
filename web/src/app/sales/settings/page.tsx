@@ -13,6 +13,7 @@ import {
   Sparkles,
   Flame,
 } from 'lucide-react';
+import { readableError } from '@/lib/readableError';
 
 export default function SalesSettingsPage() {
   const [userEmail, setUserEmail] = useState('');
@@ -72,7 +73,7 @@ export default function SalesSettingsPage() {
         setConfirmPassword('');
       }
     } catch (err: unknown) {
-      setPassError(err instanceof Error ? err.message : 'Password update failed.');
+      setPassError(readableError(err, 'Password update failed.'));
     } finally {
       setUpdatingPassword(false);
     }
@@ -86,7 +87,7 @@ export default function SalesSettingsPage() {
   if (loading) {
     return (
       <div className="py-24 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-[#5356EC] border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-[#008044] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -95,25 +96,25 @@ export default function SalesSettingsPage() {
     <div className="space-y-6 max-w-4xl mx-auto pb-12">
       <div>
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-          <Settings className="w-6 h-6 text-[#5356EC]" />
-          <span>Sales Settings &amp; Profile</span>
+          <Settings className="w-6 h-6 text-[#008044]" />
+          <span>Settings</span>
         </h1>
         <p className="text-xs text-slate-500 mt-1">
-          Manage your salesperson account details, security credentials, and view system permissions.
+          Your profile, password and what your role can do.
         </p>
       </div>
 
       {/* Profile Card */}
       <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-indigo-50 text-[#5356EC] flex items-center justify-center font-bold text-xl border border-indigo-100">
+          <div className="w-14 h-14 rounded-2xl bg-indigo-50 text-[#008044] flex items-center justify-center font-bold text-xl border border-indigo-100">
             {userName.charAt(0).toUpperCase()}
           </div>
           <div>
             <h3 className="font-bold text-slate-900 text-base">{userName}</h3>
             <p className="text-xs text-slate-500">{userEmail}</p>
             <div className="mt-1">
-              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-[#5356EC] border border-indigo-200">
+              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-[#008044] border border-indigo-200">
                 {userRole === 'admin'
                   ? 'SUPER ADMIN'
                   : userRole === 'sales_manager'
@@ -136,7 +137,7 @@ export default function SalesSettingsPage() {
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
             <span className="text-slate-400 font-semibold block text-[11px]">PAYMENT VERIFICATION POLICY</span>
             <p className="font-bold text-slate-800 mt-0.5">
-              Strict RBAC: Only Admin can approve bank receipts
+              Only an admin can approve bank payments
             </p>
           </div>
         </div>
@@ -145,7 +146,7 @@ export default function SalesSettingsPage() {
       {/* Security: Change Password */}
       <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
         <div className="flex items-center gap-2">
-          <KeyRound className="w-5 h-5 text-[#5356EC]" />
+          <KeyRound className="w-5 h-5 text-[#008044]" />
           <h3 className="font-bold text-slate-900 text-sm uppercase tracking-wider">
             Update Account Password
           </h3>
@@ -174,7 +175,7 @@ export default function SalesSettingsPage() {
               placeholder="Minimum 6 characters"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+              className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
             />
           </div>
 
@@ -186,14 +187,14 @@ export default function SalesSettingsPage() {
               placeholder="Re-enter password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+              className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
             />
           </div>
 
           <button
             type="submit"
             disabled={updatingPassword}
-            className="px-5 py-2.5 rounded-xl bg-[#5356EC] hover:bg-[#4346DB] text-white font-bold text-xs shadow-xs cursor-pointer disabled:opacity-50 transition-colors"
+            className="px-5 py-2.5 rounded-xl bg-[#008044] hover:bg-[#00763F] text-white font-bold text-xs shadow-xs cursor-pointer disabled:opacity-50 transition-colors"
           >
             {updatingPassword ? 'Updating...' : 'Change Password'}
           </button>

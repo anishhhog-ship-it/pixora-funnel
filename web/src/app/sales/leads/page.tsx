@@ -41,16 +41,19 @@ const STAGES: ProspectStage[] = [
 
 const SOURCES: LeadSource[] = ['Field Sales', 'WhatsApp', 'Meta Ads', 'Website', 'Referrals', 'Other'];
 
+const urlParam = (key: string) => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get(key));
+
 export default function LeadsPage() {
   const [prospects, setProspects] = useState<Prospect[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  // Links from the header search (?search=) and the "Add lead" button (?new=1). The page only renders in the browser, after the sign-in check.
+  const [search, setSearch] = useState(() => urlParam('search') || '');
   const [selectedStage, setSelectedStage] = useState<string>('all');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'table' | 'kanban'>('table');
 
   // Modal State
-  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [addModalOpen, setAddModalOpen] = useState(() => urlParam('new') === '1');
   const [formData, setFormData] = useState({
     businessName: '',
     contactName: '',
@@ -180,9 +183,9 @@ export default function LeadsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Leads & Prospects</h1>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Leads</h1>
           <p className="text-xs text-slate-500 mt-1">
-            Manage field interactions, schedule follow-ups, and build customized demos.
+            Every shop you are talking to. Plan follow-ups and build demos from here.
           </p>
         </div>
 
@@ -191,7 +194,7 @@ export default function LeadsPage() {
             <button
               onClick={() => setViewMode('table')}
               className={`px-3 py-1.5 rounded-lg transition-all ${
-                viewMode === 'table' ? 'bg-[#5356EC] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                viewMode === 'table' ? 'bg-[#008044] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               List View
@@ -199,7 +202,7 @@ export default function LeadsPage() {
             <button
               onClick={() => setViewMode('kanban')}
               className={`px-3 py-1.5 rounded-lg transition-all ${
-                viewMode === 'kanban' ? 'bg-[#5356EC] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                viewMode === 'kanban' ? 'bg-[#008044] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Pipeline Kanban
@@ -208,7 +211,7 @@ export default function LeadsPage() {
 
           <button
             onClick={() => setAddModalOpen(true)}
-            className="px-4 py-2.5 bg-[#5356EC] hover:bg-[#4346DB] text-white font-bold text-xs rounded-xl shadow-sm flex items-center gap-2 cursor-pointer"
+            className="px-4 py-2.5 bg-[#008044] hover:bg-[#00763F] text-white font-bold text-xs rounded-xl shadow-sm flex items-center gap-2 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
             <span>Add Prospect</span>
@@ -271,7 +274,7 @@ export default function LeadsPage() {
         </div>
       ) : prospects.length === 0 ? (
         <div className="bg-white border border-slate-200/80 rounded-2xl p-12 text-center space-y-4 shadow-sm">
-          <div className="w-12 h-12 bg-indigo-50 text-[#5356EC] rounded-2xl flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 bg-indigo-50 text-[#008044] rounded-2xl flex items-center justify-center mx-auto">
             <Users2 className="w-6 h-6" />
           </div>
           <div className="space-y-1">
@@ -282,7 +285,7 @@ export default function LeadsPage() {
           </div>
           <button
             onClick={() => setAddModalOpen(true)}
-            className="px-4 py-2 bg-[#5356EC] hover:bg-[#4346DB] text-white font-bold text-xs rounded-xl shadow-sm inline-flex items-center gap-2 cursor-pointer"
+            className="px-4 py-2 bg-[#008044] hover:bg-[#00763F] text-white font-bold text-xs rounded-xl shadow-sm inline-flex items-center gap-2 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
             <span>Create First Lead</span>
@@ -336,7 +339,7 @@ export default function LeadsPage() {
                       <select
                         value={lead.stage}
                         onChange={(e) => handleUpdateStage(lead.id, e.target.value as ProspectStage)}
-                        className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] font-bold text-[#5356EC] focus:outline-none"
+                        className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] font-bold text-[#008044] focus:outline-none"
                       >
                         {STAGES.map((s) => (
                           <option key={s} value={s}>
@@ -363,7 +366,7 @@ export default function LeadsPage() {
                           href={`/sales/demo-builder?prospectId=${lead.id}&name=${encodeURIComponent(
                             lead.business_name
                           )}&cat=${encodeURIComponent(lead.category)}&mapsUrl=${encodeURIComponent(lead.google_maps_url || '')}&address=${encodeURIComponent(lead.address || '')}&phone=${encodeURIComponent(lead.phone || '')}`}
-                          className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-[#5356EC] text-[#5356EC] hover:text-white border border-indigo-100 text-[11px] font-bold flex items-center gap-1 transition-all"
+                          className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-[#008044] text-[#008044] hover:text-white border border-indigo-100 text-[11px] font-bold flex items-center gap-1 transition-all"
                         >
                           <Sparkles className="w-3 h-3" />
                           <span>Build Demo</span>
@@ -424,7 +427,7 @@ export default function LeadsPage() {
                           href={`/sales/demo-builder?prospectId=${lead.id}&name=${encodeURIComponent(
                             lead.business_name
                           )}&cat=${encodeURIComponent(lead.category)}&mapsUrl=${encodeURIComponent(lead.google_maps_url || '')}&address=${encodeURIComponent(lead.address || '')}&phone=${encodeURIComponent(lead.phone || '')}`}
-                          className="text-[#5356EC] hover:underline font-bold"
+                          className="text-[#008044] hover:underline font-bold"
                         >
                           Build Demo →
                         </Link>
@@ -450,7 +453,7 @@ export default function LeadsPage() {
           <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-[#5356EC] flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-[#008044] flex items-center justify-center">
                   <Building className="w-5 h-5" />
                 </div>
                 <div>
@@ -546,7 +549,7 @@ export default function LeadsPage() {
                 const selectedOpt = SALES_CATEGORY_OPTIONS.find((c) => c.name === formData.category) || SALES_CATEGORY_OPTIONS[0];
                 return (
                   <div className="p-3 rounded-2xl bg-gradient-to-r from-indigo-50 via-purple-50 to-blue-50 border border-indigo-100 flex items-start gap-2.5 text-[11px] text-indigo-950">
-                    <Sparkles className="w-4 h-4 text-[#5356EC] shrink-0 mt-0.5" />
+                    <Sparkles className="w-4 h-4 text-[#008044] shrink-0 mt-0.5" />
                     <div className="space-y-0.5">
                       <p className="font-extrabold text-indigo-900">
                         {selectedOpt.name} Funnel Preset Active
@@ -678,7 +681,7 @@ export default function LeadsPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2.5 rounded-xl bg-[#5356EC] hover:bg-[#4346DB] text-white font-bold flex items-center gap-2 shadow-sm disabled:opacity-50"
+                  className="px-5 py-2.5 rounded-xl bg-[#008044] hover:bg-[#00763F] text-white font-bold flex items-center gap-2 shadow-sm disabled:opacity-50"
                 >
                   {submitting ? 'Saving...' : 'Create Lead & Save'}
                 </button>

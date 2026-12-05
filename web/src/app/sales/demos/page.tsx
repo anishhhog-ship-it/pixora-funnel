@@ -18,6 +18,7 @@ import {
   X,
   Search,
 } from 'lucide-react';
+import { readableError } from '@/lib/readableError';
 
 export default function MyDemosPage() {
   const [demos, setDemos] = useState<SalesDemo[]>([]);
@@ -40,7 +41,7 @@ export default function MyDemosPage() {
         setDemos(data.demos || []);
       } else setError(data.error || 'Demos could not be loaded.');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Demos could not be loaded.');
+      setError(readableError(e, 'Demos could not be loaded.'));
     } finally {
       setLoading(false);
     }
@@ -78,9 +79,9 @@ export default function MyDemosPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Active Client Demos</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">My demos</h1>
           <p className="text-xs text-slate-500 mt-1">
-            Browse and manage customized review funnels built for client presentations.
+            Review pages you built to show shop owners.
           </p>
         </div>
 
@@ -92,13 +93,13 @@ export default function MyDemosPage() {
               placeholder="Search demos..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+              className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
             />
           </div>
 
           <Link
             href="/sales/demo-builder"
-            className="px-4 py-2.5 bg-[#5356EC] hover:bg-[#4346DB] text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-2 flex-shrink-0 transition-colors"
+            className="px-4 py-2.5 bg-[#008044] hover:bg-[#00763F] text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-2 flex-shrink-0 transition-colors"
           >
             <Sparkles className="w-3.5 h-3.5 stroke-[2.5]" />
             <span>+ Create New Demo</span>
@@ -110,11 +111,11 @@ export default function MyDemosPage() {
 
       {loading ? (
         <div className="py-24 flex items-center justify-center">
-          <div className="w-8 h-8 border-4 border-[#5356EC] border-t-transparent rounded-full animate-spin" />
+          <div className="w-8 h-8 border-4 border-[#008044] border-t-transparent rounded-full animate-spin" />
         </div>
       ) : filteredDemos.length === 0 ? (
         <div className="bg-white border border-slate-200/80 rounded-2xl p-12 text-center space-y-4 shadow-xs">
-          <div className="w-12 h-12 bg-indigo-50 text-[#5356EC] rounded-2xl flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 bg-indigo-50 text-[#008044] rounded-2xl flex items-center justify-center mx-auto">
             <Layers className="w-6 h-6" />
           </div>
           <div className="space-y-1">
@@ -129,10 +130,10 @@ export default function MyDemosPage() {
           </div>
           <Link
             href="/sales/demo-builder"
-            className="px-4 py-2 bg-[#5356EC] hover:bg-[#4346DB] text-white font-bold text-xs rounded-xl shadow-xs inline-flex items-center gap-2"
+            className="px-4 py-2 bg-[#008044] hover:bg-[#00763F] text-white font-bold text-xs rounded-xl shadow-xs inline-flex items-center gap-2"
           >
             <Sparkles className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>Launch Demo Builder</span>
+            <span>Open demo builder</span>
           </Link>
         </div>
       ) : (
@@ -147,7 +148,7 @@ export default function MyDemosPage() {
                   <div className="flex items-center gap-2.5">
                     <div
                       className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-white text-sm shadow-xs"
-                      style={{ backgroundColor: d.primary_color || '#5356EC' }}
+                      style={{ backgroundColor: d.primary_color || '#008044' }}
                     >
                       {d.business_name.charAt(0).toUpperCase()}
                     </div>
@@ -167,7 +168,7 @@ export default function MyDemosPage() {
                           ? 'bg-rose-50 text-rose-700 border-rose-200'
                          : d.status === 'converted'
                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                         : 'bg-indigo-50 text-[#5356EC] border-indigo-200'
+                         : 'bg-indigo-50 text-[#008044] border-indigo-200'
                      }`}
                    >
                       {isDemoRevoked(d) ? 'REVOKED' : isDemoInvalid(d) ? 'UNAVAILABLE' : isDemoExpired(d) ? 'EXPIRED' : d.status === 'converted' ? 'CONVERTED' : 'ACTIVE'}
@@ -234,7 +235,7 @@ export default function MyDemosPage() {
                 {d.status !== 'converted' && !isDemoLocked(d) && (
                   <Link
                     href={`/sales/conversions?demoId=${d.id}&prospectId=${d.prospect_id || ''}`}
-                    className="w-full py-2.5 rounded-xl bg-[#5356EC] hover:bg-[#4346DB] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all"
+                    className="w-full py-2.5 rounded-xl bg-[#008044] hover:bg-[#00763F] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all"
                   >
                     <span>Convert to Customer</span>
                     <ArrowRight className="w-3.5 h-3.5" />

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { boundedText, isAllowedGoogleMapsUrl, isAllowedGoogleReviewUrl, isHttpsUrl, isUuid } from '../src/services/salesValidation.ts';
+import { boundedText, escapeIlike, isAllowedGoogleMapsUrl, isAllowedGoogleReviewUrl, isHttpsUrl, isUuid, quotePostgrestValue } from '../src/services/salesValidation.ts';
 
 assert.equal(isUuid('00000000-0000-4000-8000-000000000000'), true);
 assert.equal(isUuid('not-an-id'), false);
@@ -14,4 +14,9 @@ assert.equal(isAllowedGoogleMapsUrl('https://example.com/redirect'), false);
 assert.equal(isAllowedGoogleMapsUrl('http://127.0.0.1/maps/place/test'), false);
 assert.equal(isAllowedGoogleReviewUrl('https://search.google.com/local/writereview?placeid=ChIJexample'), true);
 assert.equal(isAllowedGoogleReviewUrl('https://example.com/?placeid=ChIJexample'), false);
+// PostgREST filter quoting: commas/parentheses stay inside one quoted value.
+assert.equal(quotePostgrestValue('a,b),id.eq.1'), '"a,b),id.eq.1"');
+assert.equal(quotePostgrestValue('x"y\\z'), '"x\\"y\\\\z"');
+// ILIKE wildcards are matched literally.
+assert.equal(escapeIlike('a_b%c\\d'), 'a\\_b\\%c\\\\d');
 console.log('sales validation helpers: ok');

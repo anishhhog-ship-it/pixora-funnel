@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
 
   let businessName = 'Digital Menu';
   let themeColor = '#0B3D2E';
-  let logoUrl = '/icon-192.png';
+  let logoUrl = '/icon-192.png?v=2';
 
   try {
     const supabaseAdmin = getSupabaseAdminClient() as any;
@@ -40,13 +40,13 @@ export async function GET(req: NextRequest) {
     theme_color: themeColor,
     icons: [
       {
-        src: logoUrl.startsWith('http') ? logoUrl : '/icon-192.png',
+        src: logoUrl.startsWith('http') ? logoUrl : '/icon-192.png?v=2',
         sizes: '192x192',
         type: 'image/png',
         purpose: 'any',
       },
       {
-        src: logoUrl.startsWith('http') ? logoUrl : '/icon-512.png',
+        src: logoUrl.startsWith('http') ? logoUrl : '/icon-512.png?v=2',
         sizes: '512x512',
         type: 'image/png',
         purpose: 'any maskable',

@@ -22,6 +22,7 @@ export default function ReviewsPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [isPosting, setIsPosting] = useState(false);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [googleStatus, setGoogleStatus] = useState<GoogleBadgeStatus>('not_connected');
   const [lastSyncedAt, setLastSyncedAt] = useState<string | undefined>(undefined);
   const [replyMode, setReplyMode] = useState<'suggestion' | 'custom'>('suggestion');
@@ -125,6 +126,9 @@ export default function ReviewsPage() {
     try {
       const reply = await replyEngine.generateReplySuggestion(selected, activeBiz?.name || 'our business');
       setReplyText(reply);
+      setActionNotice(null);
+    } catch (err: unknown) {
+      setActionNotice(err instanceof Error ? err.message : 'Could not generate a reply suggestion.');
     } finally {
       setIsGenerating(false);
     }
@@ -178,8 +182,10 @@ export default function ReviewsPage() {
   };
 
   const handleSaveDraft = async () => {
-    if (!selected || !activeBiz || !replyText.trim()) return;
+    if (!selected || !activeBiz || !replyText.trim() || isSavingDraft) return;
     const bizId = activeBiz.businessId || activeBiz.id || '';
+    setIsSavingDraft(true);
+    setActionNotice(null);
     try {
       await googleBusinessProfileService.postReply({
         businessId: bizId,
@@ -197,8 +203,10 @@ export default function ReviewsPage() {
       setSelected(draftReview);
       setActionNotice('Reply saved as draft! ✍️');
       setTimeout(() => setActionNotice(null), 4000);
-    } catch (err: any) {
-      setActionNotice('Failed to save draft.');
+    } catch (err: unknown) {
+      setActionNotice(err instanceof Error ? err.message : 'Failed to save draft.');
+    } finally {
+      setIsSavingDraft(false);
     }
   };
 
@@ -512,7 +520,7 @@ export default function ReviewsPage() {
                 <div className="flex gap-2">
                   <button
                     onClick={handleSaveDraft}
-                    disabled={isPosting}
+                    disabled={isPosting || isSavingDraft}
                     className="flex-1 text-slate-700 bg-slate-100 hover:bg-slate-200 text-xs font-semibold py-2.5 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
                   >
                     Save Draft
@@ -558,7 +566,7 @@ export default function ReviewsPage() {
                 <div className="flex gap-2">
                   <button
                     onClick={handleSaveDraft}
-                    disabled={isPosting || !replyText.trim()}
+                    disabled={isPosting || isSavingDraft || !replyText.trim()}
                     className="flex-1 text-slate-700 bg-slate-100 hover:bg-slate-200 text-xs font-semibold py-2.5 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
                   >
                     Save Draft

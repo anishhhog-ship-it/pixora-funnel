@@ -1,84 +1,23 @@
 'use client';
-import { useState, useEffect } from 'react';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, Building2, ChevronRight, Clock, LifeBuoy, MapPin, Monitor, MoreHorizontal, Package, Star, UserX, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
 import { getAdminDashboardData, updateDashboardStatus } from '@/services/adminService';
-import Link from 'next/link';
-import { 
-  Users, Building2, Monitor, Clock, UserX, Star, 
-  ChevronDown, MoreHorizontal, Calendar, ShieldCheck
-} from 'lucide-react';
-import { AdminGrowthChart, AdminAccountStatusChart } from './AdminCharts';
+import { PortalCard, PortalErrorState, PortalLoadingState } from '@/components/client-portal/PortalUI';
+import { AdminAccountStatusChart, AdminGrowthChart } from './AdminCharts';
+import { readableError } from '@/lib/readableError';
 
-interface AdminKpis {
-  totalCustomers: number;
-  totalBusinesses: number;
-  activeDashboards: number;
-  activeTrials: number;
-  suspendedAccounts: number;
-  connectedGoogle: number;
-}
-
-interface AdminTrendSet {
-  totalCustomers: number;
-  totalBusinesses: number;
-  activeDashboards: number;
-  activeTrials: number;
-  suspendedAccounts: number;
-  connectedGoogle: number;
-}
-
-interface GrowthPoint {
-  name: string;
-  newCustomers: number;
-  activeBusinesses: number;
-  qrScans: number;
-  reviews: number;
-}
-
-interface StatusPoint {
-  name: string;
-  value: number;
-  color: string;
-}
-
-interface RecentCustomer {
-  customerId: string;
-  businessId: string | null;
-  initials: string;
-  bg: string;
-  name: string;
-  email: string;
-  business: string;
-  category: string;
-  plan: string;
-  trialStatus: string;
-  trialLeft: string;
-  dash: string;
-  signup: string;
-  active: string;
-}
-
-interface ExpiringTrial {
-  initials: string;
-  bg: string;
-  name: string;
-  category: string;
-  time: string;
-  danger: boolean;
-}
-
-interface RecentOrder {
-  id: string;
-  customer: string;
-  products: string;
-  amount: string;
-  status: string;
-  statusColor: string;
-}
-
+interface AdminKpis { totalCustomers: number; totalBusinesses: number; activeDashboards: number; activeTrials: number; suspendedAccounts: number; connectedGoogle: number }
+interface GrowthPoint { name: string; newCustomers: number; activeBusinesses: number; qrScans: number; reviews: number }
+interface StatusPoint { name: string; value: number; color: string }
+interface RecentCustomer { customerId: string; businessId: string | null; initials: string; bg: string; name: string; email: string; business: string; category: string; plan: string; trialStatus: string; trialLeft: string; dash: string; signup: string; active: string }
+interface ExpiringTrial { initials: string; bg: string; name: string; category: string; time: string; danger: boolean }
+interface RecentOrder { id: string; customer: string; products: string; amount: string; status: string; statusColor: string }
 interface AdminDashboardData {
   kpis: AdminKpis;
-  trends: AdminTrendSet;
+  trends: AdminKpis;
   growthData: GrowthPoint[];
   accountStatusData: StatusPoint[];
   totalAccounts: number;
@@ -89,384 +28,272 @@ interface AdminDashboardData {
   supportTickets: { open: number; pending: number; resolved: number; high: number };
 }
 
+const PERIODS = [7, 30, 90, 365];
+const SERIES = [
+  { key: 'newCustomers', label: 'New customers', color: '#00AD5C' },
+  { key: 'activeBusinesses', label: 'Active businesses', color: '#10B981' },
+  { key: 'qrScans', label: 'QR scans', color: '#A855F7' },
+  { key: 'reviews', label: 'Reviews', color: '#F97316' },
+];
+
+function greeting() {
+  const hour = new Date().getHours();
+  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+}
+
+const statusTone = (status: string) =>
+  status === 'Active' ? 'bg-[#E4F8EC] text-[#0B7A3B]' : status === 'Suspended' ? 'bg-[#FFE9E6] text-[#A1281A]' : 'bg-[#FFF4D6] text-[#8A5A00]';
+
 export default function AdminOverviewPage() {
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [days, setDays] = useState(30);
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const [openCustomerMenu, setOpenCustomerMenu] = useState<string | null>(null);
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [actionError, setActionError] = useState('');
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
     async function loadData() {
       setLoading(true);
+      setError('');
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        if (session) {
-           const dashboardData = await getAdminDashboardData(session.access_token, days) as AdminDashboardData;
-          setData(dashboardData);
-        }
+        if (!session) throw new Error('Your admin session has expired. Sign in again.');
+        const result = (await getAdminDashboardData(session.access_token, days)) as AdminDashboardData;
+        if (!cancelled) setData(result);
       } catch (err) {
-        console.error(err);
+        if (!cancelled) setError(readableError(err, 'The overview could not be loaded.'));
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     loadData();
-  }, [days]);
+    return () => { cancelled = true; };
+  }, [days, reload]);
 
-  const suspendCustomerBusiness = async (customer: RecentCustomer) => {
+  const setBusinessStatus = async (customer: RecentCustomer, status: 'active' | 'suspended') => {
     if (!customer.businessId) return;
+    setActionError('');
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('Your admin session has expired.');
-      await updateDashboardStatus(session.access_token, customer.businessId, 'suspended', 'Suspended by administrator');
-      setData((current) => current ? { ...current, recentCustomers: current.recentCustomers.map((item) => item.businessId === customer.businessId ? { ...item, dash: 'Suspended' } : item) } : current);
-      setOpenCustomerMenu(null);
-    } catch (err) { setActionError(err instanceof Error ? err.message : 'Unable to suspend business.'); }
+      await updateDashboardStatus(session.access_token, customer.businessId, status, status === 'suspended' ? 'Suspended by administrator' : 'Reactivated by administrator');
+      setData((current) => current ? { ...current, recentCustomers: current.recentCustomers.map((item) => item.businessId === customer.businessId ? { ...item, dash: status === 'suspended' ? 'Suspended' : 'Active' } : item) } : current);
+      setOpenMenu(null);
+    } catch (err) {
+      setActionError(readableError(err, 'Unable to update the business.'));
+    }
   };
 
-  if (loading || !data) {
-    return <div className="flex h-screen items-center justify-center"><div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div></div>;
-  }
-  
-  const { 
-    kpis, growthData, accountStatusData, totalAccounts, recentCustomers, 
-    trialExpiring, recentOrders, googleIntegrationStatus: gi, supportTickets: st 
-  } = data;
-
-  return (
-     <div className="mx-auto w-full max-w-[1600px] space-y-7 pb-12">
-       {actionError && <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{actionError}</div>}
-      {/* Header */}
-      <div className="relative overflow-hidden rounded-[26px] border border-slate-200/80 bg-white p-5 shadow-[0_18px_55px_-38px_rgba(15,23,42,0.55)] sm:p-7">
-        <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-blue-100/60 blur-3xl" />
-        <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-        <div>
-          <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-blue-700">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.12)]" />
-            Live operations workspace
-          </div>
-          <h1 className="flex items-center gap-2 text-[26px] font-bold tracking-tight text-slate-900 sm:text-[30px]">
-            Welcome back,<br/>Pixora Funnel Admin <span className="text-2xl">👋</span>
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500 sm:text-[15px]">Manage customers, monitor platform activity, control activations and keep every workspace operating from one source of truth.</p>
-        </div>
-        <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShowDatePicker(!showDatePicker)}
-             className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-left shadow-sm transition-colors hover:border-blue-200 hover:bg-blue-50/40"
-           >
-            <Calendar className="w-4 h-4 text-slate-500" />
-            <span className="text-sm font-semibold text-slate-700">Last {days} Days</span>
-            <ChevronDown className="w-4 h-4 text-slate-400 ml-2" />
-           </button>
-          {showDatePicker && (
-            <div className="absolute top-full mt-2 right-0 bg-white border border-slate-200 rounded-xl shadow-lg w-48 z-50 overflow-hidden">
-              {[7, 30, 90, 180, 365].map(d => (
-                <button
-                  key={d}
-                  onClick={() => { setDays(d); setShowDatePicker(false); }}
-                  className="w-full text-left px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 border-b border-slate-100 last:border-0"
-                >
-                  Last {d} Days
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        </div>
+  const header = (
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-[#008044]">{greeting()}</p>
+        <h1 className="mt-1 text-[28px] leading-tight tracking-[-0.03em] text-[#0B0F0C] sm:text-[34px]">Pixora at a glance</h1>
       </div>
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-        <KpiCard icon={<Users className="w-5 h-5 text-blue-600"/>} iconBg="bg-blue-100" value={kpis.totalCustomers.toLocaleString()} label="Total Customers" trend={`${data.trends.totalCustomers >= 0 ? '+' : ''}${data.trends.totalCustomers}%`} trendUp={data.trends.totalCustomers >= 0} />
-        <KpiCard icon={<Building2 className="w-5 h-5 text-purple-600"/>} iconBg="bg-purple-100" value={kpis.totalBusinesses.toLocaleString()} label="Total Businesses" trend={`${data.trends.totalBusinesses >= 0 ? '+' : ''}${data.trends.totalBusinesses}%`} trendUp={data.trends.totalBusinesses >= 0} />
-        <KpiCard icon={<Monitor className="w-5 h-5 text-emerald-600"/>} iconBg="bg-emerald-100" value={kpis.activeDashboards.toLocaleString()} label="Active Dashboards" trend={`${data.trends.activeDashboards >= 0 ? '+' : ''}${data.trends.activeDashboards}%`} trendUp={data.trends.activeDashboards >= 0} />
-        <KpiCard icon={<Clock className="w-5 h-5 text-amber-600"/>} iconBg="bg-amber-100" value={kpis.activeTrials.toLocaleString()} label="Active Trials" trend={`${data.trends.activeTrials >= 0 ? '+' : ''}${data.trends.activeTrials}%`} trendUp={data.trends.activeTrials >= 0} />
-        <KpiCard icon={<UserX className="w-5 h-5 text-rose-600"/>} iconBg="bg-rose-100" value={kpis.suspendedAccounts.toLocaleString()} label="Suspended Accounts" trend={`${data.trends.suspendedAccounts >= 0 ? '+' : ''}${data.trends.suspendedAccounts}%`} trendUp={data.trends.suspendedAccounts >= 0} />
-        <KpiCard icon={<Star className="w-5 h-5 text-blue-600"/>} iconBg="bg-blue-100" value={kpis.connectedGoogle.toLocaleString()} label="Connected Google" trend={`${data.trends.connectedGoogle >= 0 ? '+' : ''}${data.trends.connectedGoogle}%`} trendUp={data.trends.connectedGoogle >= 0} />
-      </div>
-
-      {/* Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Line Chart */}
-        <div className="rounded-[24px] border border-slate-200/80 bg-white p-5 shadow-[0_16px_40px_-32px_rgba(15,23,42,0.55)] sm:p-6 lg:col-span-2">
-          <div className="flex justify-between items-center mb-8">
-            <h2 className="text-lg font-bold text-slate-900">Platform Growth</h2>
-            <div className="flex items-center gap-6">
-              <div className="flex items-center gap-4 text-xs font-semibold">
-                <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-blue-500"></div>New Customers</span>
-                <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-emerald-500"></div>Active Businesses</span>
-                <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-purple-500"></div>QR Scans</span>
-                <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-orange-500"></div>Reviews</span>
-              </div>
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-700 cursor-pointer">
-                Last 30 Days <ChevronDown className="w-3 h-3 text-slate-400" />
-              </div>
-            </div>
-          </div>
-          <div className="h-[240px] w-full">
-            <AdminGrowthChart data={growthData} />
-          </div>
-        </div>
-
-        {/* Donut Chart */}
-        <div className="relative rounded-[24px] border border-slate-200/80 bg-white p-5 shadow-[0_16px_40px_-32px_rgba(15,23,42,0.55)] sm:p-6">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-bold text-slate-900">Account Status</h2>
-             <Link href="/admin/businesses" className="text-sm font-bold text-blue-600 hover:underline">View All</Link>
-          </div>
-          <AdminAccountStatusChart data={accountStatusData} total={totalAccounts} />
-        </div>
-      </div>
-
-      {/* Tables Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Recent Customers */}
-        <div className="overflow-hidden rounded-[24px] border border-slate-200/80 bg-white shadow-[0_16px_40px_-32px_rgba(15,23,42,0.55)] lg:col-span-2">
-          <div className="p-6 border-b border-slate-100 flex justify-between items-center">
-            <h2 className="text-lg font-bold text-slate-900">Recent Customers</h2>
-             <Link href="/admin/customers" className="text-sm font-bold text-blue-600 hover:underline">View All</Link>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm whitespace-nowrap">
-              <thead className="bg-slate-50 text-slate-500 font-bold text-xs uppercase tracking-wider border-b border-slate-100">
-                <tr>
-                  <th className="px-6 py-4 w-10"><input type="checkbox" className="rounded border-slate-300 text-blue-600 focus:ring-blue-500" /></th>
-                  <th className="px-6 py-4">Customer</th>
-                  <th className="px-6 py-4">Business</th>
-                  <th className="px-6 py-4">Plan</th>
-                  <th className="px-6 py-4">Trial Status</th>
-                  <th className="px-6 py-4">Dashboard</th>
-                  <th className="px-6 py-4">Signup Date</th>
-                  <th className="px-6 py-4">Last Active</th>
-                  <th className="px-6 py-4">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                 {recentCustomers.map((c: RecentCustomer, i: number) => (
-                  <tr key={i} className="hover:bg-slate-50/50">
-                    <td className="px-6 py-4"><input type="checkbox" className="rounded border-slate-300 text-blue-600 focus:ring-blue-500" /></td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${c.bg}`}>{c.initials}</div>
-                        <div>
-                          <div className="font-bold text-slate-900">{c.name}</div>
-                          <div className="text-xs text-slate-500">{c.email}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="font-bold text-slate-900">{c.business}</div>
-                      <div className="text-xs text-slate-500">{c.category}</div>
-                    </td>
-                    <td className="px-6 py-4 font-semibold text-slate-700">{c.plan}</td>
-                    <td className="px-6 py-4">
-                      {c.trialStatus === '-' ? (
-                        <span className="text-slate-400 font-medium">-</span>
-                      ) : (
-                        <div className="flex flex-col gap-0.5">
-                          <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md w-max ${c.trialStatus === 'Active' ? 'bg-emerald-50 text-emerald-700' : c.trialStatus === 'Expires' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}`}>
-                            {c.trialStatus === 'Active' && '+ '}{c.trialStatus}
-                          </span>
-                          {c.trialLeft && <span className={`text-[10px] font-bold ${c.trialStatus === 'Expires' ? 'text-amber-600' : 'text-emerald-600'}`}>{c.trialLeft}</span>}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`text-[11px] font-bold px-2 py-1 rounded-md flex items-center gap-1 w-max ${c.dash === 'Active' ? 'bg-emerald-50 text-emerald-700' : c.dash === 'Suspended' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>
-                        <div className={`w-1.5 h-1.5 rounded-full ${c.dash === 'Active' ? 'bg-emerald-500' : c.dash === 'Suspended' ? 'bg-rose-500' : 'bg-amber-500'}`}></div>
-                        {c.dash}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-slate-600 font-medium">{c.signup}</td>
-                    <td className="px-6 py-4 text-slate-600 font-medium">{c.active}</td>
-                    <td className="px-6 py-4 text-slate-400 hover:text-slate-700 cursor-pointer relative">
-                      <div 
-                         onClick={() => setOpenCustomerMenu(openCustomerMenu === c.customerId ? null : c.customerId)}
-                        className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-100 transition-colors"
-                      >
-                         <MoreHorizontal className="w-5 h-5" />
-                      </div>
-                       {openCustomerMenu === c.customerId && <div className="absolute right-8 top-10 z-50 w-48 rounded-xl border border-slate-200 bg-white py-2 text-left text-sm font-medium shadow-xl">
-                         <Link href="/admin/customers" onClick={() => setOpenCustomerMenu(null)} className="block w-full px-4 py-2 text-slate-700 hover:bg-slate-50">View Customer</Link>
-                         <button onClick={() => suspendCustomerBusiness(c)} disabled={!c.businessId || c.dash === 'Suspended'} className="w-full px-4 py-2 text-left text-slate-700 hover:bg-slate-50 disabled:text-slate-400">{c.dash === 'Suspended' ? 'Suspended' : 'Suspend Business'}</button>
-                       </div>}
-                    </td>
-                  </tr>
-                ))}
-                {recentCustomers.length === 0 && (
-                  <tr><td colSpan={9} className="px-6 py-8 text-center text-slate-500">No recent customers found.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Trial Expiring Soon */}
-        <div className="rounded-[24px] border border-slate-200/80 bg-white p-5 shadow-[0_16px_40px_-32px_rgba(15,23,42,0.55)] sm:p-6">
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-lg font-bold text-slate-900">Trial Expiring Soon</h2>
-             <Link href="/admin/trials" className="text-sm font-bold text-blue-600 hover:underline">View All</Link>
-          </div>
-          <div className="space-y-4">
-             {trialExpiring.map((t: ExpiringTrial, i: number) => (
-              <div key={i} className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:bg-slate-50 transition-colors cursor-pointer">
-                <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm ${t.bg}`}>{t.initials}</div>
-                  <div>
-                    <div className="font-bold text-slate-900 text-sm">{t.name}</div>
-                    <div className="text-xs text-slate-500">{t.category}</div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className={`text-xs font-bold flex items-center gap-1 ${t.danger ? 'text-rose-600' : 'text-amber-600'}`}>
-                    <Clock className="w-3.5 h-3.5" /> {t.time}
-                  </span>
-                  <ChevronDown className="w-4 h-4 text-slate-300 -rotate-90" />
-                </div>
-              </div>
-            ))}
-            {trialExpiring.length === 0 && (
-              <div className="text-center text-sm text-slate-500 py-4">No expiring trials.</div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom 3 Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Recent Orders */}
-        <div className="flex flex-col overflow-hidden rounded-[24px] border border-slate-200/80 bg-white shadow-[0_16px_40px_-32px_rgba(15,23,42,0.55)]">
-          <div className="p-5 border-b border-slate-100 flex justify-between items-center">
-            <h2 className="text-base font-bold text-slate-900">Recent Orders</h2>
-             <Link href="/admin/orders" className="text-sm font-bold text-blue-600 hover:underline">View All</Link>
-          </div>
-          <div className="flex-1 overflow-x-auto">
-            <table className="w-full text-left text-xs whitespace-nowrap">
-              <thead className="bg-slate-50/50 text-slate-500 font-bold border-b border-slate-100">
-                <tr>
-                  <th className="px-5 py-3">Order No.</th>
-                  <th className="px-5 py-3">Customer</th>
-                  <th className="px-5 py-3">Products</th>
-                  <th className="px-5 py-3">Amount</th>
-                  <th className="px-5 py-3">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-50">
-                 {recentOrders.map((o: RecentOrder, i: number) => (
-                  <tr key={i} className="hover:bg-slate-50">
-                    <td className="px-5 py-3.5 font-bold text-slate-900">{o.id}</td>
-                    <td className="px-5 py-3.5 font-medium text-slate-700">{o.customer}</td>
-                    <td className="px-5 py-3.5 text-slate-600">{o.products}</td>
-                    <td className="px-5 py-3.5 font-bold text-slate-900">{o.amount}</td>
-                    <td className="px-5 py-3.5">
-                      <span className={`px-2 py-1 rounded-md font-bold text-[10px] uppercase flex items-center gap-1 w-max ${o.statusColor}`}>
-                        <div className={`w-1.5 h-1.5 rounded-full ${o.statusColor.split(' ')[0].replace('text-', 'bg-')}`}></div>
-                        {o.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-                {recentOrders.length === 0 && (
-                  <tr><td colSpan={5} className="px-5 py-6 text-center text-slate-500">No recent orders.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Google Integration Status */}
-        <div className="flex flex-col rounded-[24px] border border-slate-200/80 bg-white p-5 shadow-[0_16px_40px_-32px_rgba(15,23,42,0.55)]">
-          <div className="flex justify-between items-center mb-5">
-            <h2 className="text-base font-bold text-slate-900">Google Integration Status</h2>
-             <Link href="/admin/google-integrations" className="text-sm font-bold text-blue-600 hover:underline">View All</Link>
-          </div>
-          <div className="flex-1 space-y-3.5">
-            <div className="flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2 text-slate-700 font-semibold"><div className="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center"><div className="w-2 h-2 rounded-full bg-emerald-500"></div></div> Connected</div>
-              <div className="flex items-center gap-2"><span className="font-bold text-slate-900">{gi.connected}</span><span className="text-slate-400 text-xs w-10 text-right">({Math.round(gi.connected/gi.total*100)}%)</span></div>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2 text-slate-700 font-semibold"><div className="w-5 h-5 rounded-full bg-rose-100 flex items-center justify-center"><UserX className="w-3 h-3 text-rose-500"/></div> Disconnected</div>
-              <div className="flex items-center gap-2"><span className="font-bold text-slate-900">{gi.disconnected}</span><span className="text-slate-400 text-xs w-10 text-right">({Math.round(gi.disconnected/gi.total*100)}%)</span></div>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2 text-slate-700 font-semibold"><div className="w-5 h-5 rounded-full bg-amber-100 flex items-center justify-center"><Monitor className="w-3 h-3 text-amber-500"/></div> Reconnection Required</div>
-              <div className="flex items-center gap-2"><span className="font-bold text-slate-900">{gi.reconnect}</span><span className="text-slate-400 text-xs w-10 text-right">({Math.round(gi.reconnect/gi.total*100)}%)</span></div>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2 text-slate-700 font-semibold"><div className="w-5 h-5 rounded-full bg-blue-100 flex items-center justify-center"><Clock className="w-3 h-3 text-blue-500"/></div> Pending</div>
-              <div className="flex items-center gap-2"><span className="font-bold text-slate-900">{gi.pending}</span><span className="text-slate-400 text-xs w-10 text-right">({Math.round(gi.pending/gi.total*100)}%)</span></div>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2 text-slate-700 font-semibold"><div className="w-5 h-5 rounded-full bg-rose-100 flex items-center justify-center"><span className="text-rose-500 font-bold text-[10px]">!</span></div> Failed</div>
-              <div className="flex items-center gap-2"><span className="font-bold text-slate-900">{gi.failed}</span><span className="text-slate-400 text-xs w-10 text-right">({Math.round(gi.failed/gi.total*100)}%)</span></div>
-            </div>
-          </div>
-        </div>
-
-        {/* Support Tickets */}
-        <div className="flex flex-col rounded-[24px] border border-slate-200/80 bg-white p-5 shadow-[0_16px_40px_-32px_rgba(15,23,42,0.55)]">
-          <div className="flex justify-between items-center mb-5">
-            <h2 className="text-base font-bold text-slate-900">Support Tickets</h2>
-             <Link href="/admin/support" className="text-sm font-bold text-blue-600 hover:underline">View All</Link>
-          </div>
-          <div className="flex-1 space-y-3.5">
-            <div className="flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2 text-slate-700 font-semibold"><div className="w-5 h-5 rounded-md bg-rose-50 flex items-center justify-center"><div className="w-2.5 h-3 rounded-[2px] bg-rose-500"></div></div> Open</div>
-              <div className="font-bold text-slate-900">{st.open}</div>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2 text-slate-700 font-semibold"><div className="w-5 h-5 rounded-md bg-amber-50 flex items-center justify-center"><Clock className="w-3 h-3 text-amber-500"/></div> Pending Reply</div>
-              <div className="font-bold text-slate-900">{st.pending}</div>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2 text-slate-700 font-semibold"><div className="w-5 h-5 rounded-md bg-emerald-50 flex items-center justify-center"><ShieldCheck className="w-3 h-3 text-emerald-500"/></div> Resolved</div>
-              <div className="font-bold text-slate-900">{st.resolved}</div>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2 text-slate-700 font-semibold"><div className="w-5 h-5 rounded-md bg-rose-50 flex items-center justify-center"><Star className="w-3 h-3 text-rose-500"/></div> High Priority</div>
-              <div className="font-bold text-slate-900">{st.high}</div>
-            </div>
-          </div>
-        </div>
+      <div className="flex w-full rounded-2xl border border-[#E6EBE5] bg-white p-1 sm:w-auto" role="tablist" aria-label="Time period">
+        {PERIODS.map((value) => (
+          <button key={value} type="button" role="tab" aria-selected={days === value} onClick={() => setDays(value)} className={`h-10 flex-1 rounded-xl px-3.5 text-[14px] font-medium transition sm:flex-none ${days === value ? 'bg-black text-white' : 'text-[#4F5852] hover:bg-[#F3F6F2]'}`}>
+            {value === 365 ? '1 year' : `${value} days`}
+          </button>
+        ))}
       </div>
     </div>
   );
-}
 
-interface KpiCardProps {
-  icon: React.ReactNode;
-  iconBg: string;
-  value: React.ReactNode;
-  label: string;
-  trend: string;
-  trendUp: boolean;
-}
+  if (loading && !data) return <div className="space-y-6 pb-10">{header}<PortalLoadingState label="Loading the overview" /></div>;
+  if (error && !data) return <div className="space-y-6 pb-10">{header}<PortalErrorState description={error} onRetry={() => setReload((n) => n + 1)} /></div>;
+  if (!data) return null;
 
-function KpiCard({ icon, iconBg, value, label, trend, trendUp }: KpiCardProps) {
+  const { kpis, trends, growthData, accountStatusData, totalAccounts, recentCustomers, trialExpiring, recentOrders, googleIntegrationStatus: gi, supportTickets: st } = data;
+
+  const tiles = [
+    { label: 'Customers', value: kpis.totalCustomers, trend: trends.totalCustomers, icon: Users, href: '/admin/customers' },
+    { label: 'Businesses', value: kpis.totalBusinesses, trend: trends.totalBusinesses, icon: Building2, href: '/admin/businesses' },
+    { label: 'Live pages', value: kpis.activeDashboards, trend: trends.activeDashboards, icon: Monitor, href: '/admin/businesses' },
+    { label: 'Active trials', value: kpis.activeTrials, trend: trends.activeTrials, icon: Clock, href: '/admin/trials' },
+    { label: 'Suspended', value: kpis.suspendedAccounts, trend: trends.suspendedAccounts, icon: UserX, href: '/admin/businesses', invert: true },
+    { label: 'Google linked', value: kpis.connectedGoogle, trend: trends.connectedGoogle, icon: MapPin, href: '/admin/google-integrations' },
+  ];
+
+  const attention = [
+    st.open + st.pending > 0 && { label: `${st.open + st.pending} support ticket${st.open + st.pending === 1 ? '' : 's'} waiting`, detail: st.high ? `${st.high} high priority` : 'Reply from Support', href: '/admin/support', icon: LifeBuoy, danger: st.high > 0 },
+    trialExpiring.length > 0 && { label: `${trialExpiring.length} trial${trialExpiring.length === 1 ? '' : 's'} ending soon`, detail: trialExpiring.slice(0, 2).map((t) => t.name).join(', '), href: '/admin/trials', icon: Clock, danger: trialExpiring.some((t) => t.danger) },
+    gi.reconnect + gi.failed > 0 && { label: `${gi.reconnect + gi.failed} Google link${gi.reconnect + gi.failed === 1 ? '' : 's'} need a fix`, detail: 'Check the business review links', href: '/admin/google-integrations', icon: MapPin, danger: false },
+    kpis.suspendedAccounts > 0 && { label: `${kpis.suspendedAccounts} suspended account${kpis.suspendedAccounts === 1 ? '' : 's'}`, detail: 'Review and reactivate if paid', href: '/admin/businesses', icon: UserX, danger: false },
+  ].filter(Boolean) as { label: string; detail: string; href: string; icon: typeof Users; danger: boolean }[];
+
+  const giRows = [
+    { label: 'Linked', value: gi.connected, color: '#00AD5C' },
+    { label: 'Not linked', value: gi.disconnected, color: '#C9D1CB' },
+    { label: 'Pending', value: gi.pending, color: '#F5B400' },
+    { label: 'Needs a fix', value: gi.reconnect + gi.failed, color: '#E5484D' },
+  ];
+
   return (
-    <div className="group flex flex-col gap-3 rounded-[22px] border border-slate-200/80 bg-white p-5 shadow-[0_14px_34px_-28px_rgba(15,23,42,0.55)] transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-[0_20px_38px_-28px_rgba(37,99,235,0.3)]">
-      <div className="flex justify-between items-start">
-        <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${iconBg}`}>
-          {icon}
-        </div>
-        <div className={`flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-md ${trendUp ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
-          {trendUp ? (
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-          ) : (
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
-          )}
-          {trend}
-        </div>
+    <div className="space-y-5 pb-10 sm:space-y-6">
+      {header}
+      {actionError && <div role="alert" className="rounded-2xl border border-[#F5C2BA] bg-[#FFF1EE] px-4 py-3 text-[14px] text-[#A1281A]">{actionError}</div>}
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
+        {tiles.map((tile) => {
+          const Icon = tile.icon;
+          const good = tile.invert ? tile.trend <= 0 : tile.trend >= 0;
+          return (
+            <Link key={tile.label} href={tile.href} className="group rounded-[20px] border border-[#E6EBE5] bg-white p-4 transition hover:border-[#00AD5C] sm:p-5">
+              <div className="flex items-center justify-between">
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#F4FEE7] text-[#008044]"><Icon className="h-[18px] w-[18px]" /></span>
+                {tile.trend !== 0 && (
+                  <span className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[12px] font-semibold ${good ? 'bg-[#E4F8EC] text-[#0B7A3B]' : 'bg-[#FFE9E6] text-[#A1281A]'}`}>
+                    {tile.trend > 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}{Math.abs(tile.trend)}%
+                  </span>
+                )}
+              </div>
+              <p className="mt-4 text-[28px] font-semibold leading-none tracking-[-0.03em] text-[#0B0F0C]">{tile.value.toLocaleString('en-IN')}</p>
+              <p className="mt-1.5 text-[14px] text-[#4F5852]">{tile.label}</p>
+            </Link>
+          );
+        })}
       </div>
-      <div>
-        <div className="text-[28px] font-bold text-slate-900 leading-none mb-1.5">{value}</div>
-        <div className="text-xs font-semibold text-slate-500">{label}</div>
-        <div className="text-[10px] font-medium text-slate-400 mt-1">vs last month</div>
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <PortalCard className="p-5 sm:p-6 lg:col-span-2">
+          <h2 className="text-[17px] font-semibold text-[#0B0F0C]">Growth</h2>
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
+            {SERIES.map((s) => <span key={s.key} className="inline-flex items-center gap-1.5 text-[13px] text-[#4F5852]"><i className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />{s.label}</span>)}
+          </div>
+          <div className="mt-4 h-[240px] w-full"><AdminGrowthChart data={growthData} /></div>
+        </PortalCard>
+
+        <PortalCard className="p-5 sm:p-6">
+          <h2 className="text-[17px] font-semibold text-[#0B0F0C]">Needs attention</h2>
+          {attention.length === 0 ? (
+            <p className="mt-6 rounded-2xl bg-[#F4FEE7] px-4 py-6 text-center text-[14.5px] text-[#1D2420]">All clear. Nothing is waiting on you.</p>
+          ) : (
+            <div className="mt-3 divide-y divide-[#EEF1ED]">
+              {attention.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link key={item.label} href={item.href} className="flex items-center gap-3 py-3">
+                    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${item.danger ? 'bg-[#FFE9E6] text-[#A1281A]' : 'bg-[#FFF4D6] text-[#8A5A00]'}`}>{item.danger ? <AlertTriangle className="h-[18px] w-[18px]" /> : <Icon className="h-[18px] w-[18px]" />}</span>
+                    <span className="min-w-0 flex-1"><b className="block text-[14.5px] font-semibold text-[#0B0F0C]">{item.label}</b><small className="block truncate text-[13px] text-[#6B756E]">{item.detail}</small></span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[#9AA39C]" />
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </PortalCard>
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <PortalCard className="lg:col-span-2">
+          <div className="flex items-center justify-between px-5 pt-5 sm:px-6">
+            <h2 className="text-[17px] font-semibold text-[#0B0F0C]">New customers</h2>
+            <Link href="/admin/customers" className="text-[14px] font-medium text-[#008044] hover:underline">See all</Link>
+          </div>
+          {recentCustomers.length === 0 ? (
+            <p className="px-6 py-10 text-center text-[14.5px] text-[#6B756E]">No customers yet.</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-[#EEF1ED]">
+              {recentCustomers.map((c) => (
+                <li key={c.customerId} className="relative flex items-center gap-3 px-5 py-3.5 sm:px-6">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#0B0F0C] text-[13px] font-semibold text-[#CEF993]">{c.initials}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-semibold text-[#0B0F0C]">{c.business || c.name}</p>
+                    <p className="truncate text-[13px] text-[#6B756E]">{c.name} · {c.category || 'No type yet'}</p>
+                  </div>
+                  <div className="hidden shrink-0 text-right sm:block">
+                    <p className="text-[13px] text-[#1D2420]">{c.plan}</p>
+                    <p className="text-[12px] text-[#8A938D]">Joined {c.signup}</p>
+                  </div>
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ${statusTone(c.dash)}`}>{c.dash === 'Active' ? 'Live' : c.dash === 'Suspended' ? 'Suspended' : 'Preview'}</span>
+                  <button type="button" onClick={() => setOpenMenu(openMenu === c.customerId ? null : c.customerId)} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[#6B756E] hover:bg-[#F3F6F2]" aria-label={`Actions for ${c.business || c.name}`} aria-expanded={openMenu === c.customerId}>
+                    <MoreHorizontal className="h-5 w-5" />
+                  </button>
+                  {openMenu === c.customerId && (
+                    <>
+                      <button type="button" className="fixed inset-0 z-40 cursor-default" aria-label="Close menu" onClick={() => setOpenMenu(null)} />
+                      <div className="pxp-pop" style={{ right: 16, top: 'calc(100% - 6px)', width: 220 }} role="menu">
+                        <Link href={`/admin/customers?search=${encodeURIComponent(c.email)}`} className="pxp-pop-item" role="menuitem"><Users />View customer</Link>
+                        <button type="button" disabled={!c.businessId} onClick={() => void setBusinessStatus(c, c.dash === 'Suspended' ? 'active' : 'suspended')} className={`pxp-pop-item ${c.dash === 'Suspended' ? '' : 'danger'}`} role="menuitem">
+                          <UserX />{c.dash === 'Suspended' ? 'Reactivate business' : 'Suspend business'}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </PortalCard>
+
+        <PortalCard className="p-5 sm:p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[17px] font-semibold text-[#0B0F0C]">Accounts</h2>
+            <Link href="/admin/businesses" className="text-[14px] font-medium text-[#008044] hover:underline">See all</Link>
+          </div>
+          <div className="mt-3"><AdminAccountStatusChart data={accountStatusData} total={totalAccounts} /></div>
+        </PortalCard>
+      </div>
+
+      <div className="grid gap-5 md:grid-cols-3">
+        <PortalCard className="p-5 sm:p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-[17px] font-semibold text-[#0B0F0C]"><Package className="h-[18px] w-[18px] text-[#008044]" />Recent orders</h2>
+            <Link href="/admin/orders" className="text-[14px] font-medium text-[#008044] hover:underline">See all</Link>
+          </div>
+          {recentOrders.length === 0 ? <p className="py-8 text-center text-[14px] text-[#6B756E]">No orders yet.</p> : (
+            <ul className="mt-3 divide-y divide-[#EEF1ED]">
+              {recentOrders.map((o) => (
+                <li key={o.id} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0"><p className="truncate text-[14.5px] font-semibold text-[#0B0F0C]">{o.customer}</p><p className="truncate text-[13px] text-[#6B756E]">{o.id} · {o.products}</p></div>
+                  <div className="shrink-0 text-right"><p className="text-[14.5px] font-semibold text-[#0B0F0C]">{o.amount}</p><span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${o.statusColor}`}>{o.status}</span></div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </PortalCard>
+
+        <PortalCard className="p-5 sm:p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-[17px] font-semibold text-[#0B0F0C]"><Star className="h-[18px] w-[18px] text-[#008044]" />Google listings</h2>
+            <Link href="/admin/google-integrations" className="text-[14px] font-medium text-[#008044] hover:underline">See all</Link>
+          </div>
+          <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-[#EEF1ED]">
+            {giRows.map((row) => row.value > 0 && <i key={row.label} style={{ width: `${(row.value / Math.max(1, gi.total)) * 100}%`, background: row.color }} />)}
+          </div>
+          <ul className="mt-4 space-y-2.5">
+            {giRows.map((row) => (
+              <li key={row.label} className="flex items-center justify-between text-[14px]">
+                <span className="flex items-center gap-2 text-[#1D2420]"><i className="h-2.5 w-2.5 rounded-full" style={{ background: row.color }} />{row.label}</span>
+                <span className="font-semibold text-[#0B0F0C]">{row.value}<span className="ml-1.5 font-normal text-[#8A938D]">{gi.total ? Math.round((row.value / gi.total) * 100) : 0}%</span></span>
+              </li>
+            ))}
+          </ul>
+        </PortalCard>
+
+        <PortalCard className="p-5 sm:p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-[17px] font-semibold text-[#0B0F0C]"><LifeBuoy className="h-[18px] w-[18px] text-[#008044]" />Support</h2>
+            <Link href="/admin/support" className="text-[14px] font-medium text-[#008044] hover:underline">Open</Link>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2.5">
+            {[
+              { label: 'Open', value: st.open, tone: 'bg-[#FFE9E6] text-[#A1281A]' },
+              { label: 'Waiting reply', value: st.pending, tone: 'bg-[#FFF4D6] text-[#8A5A00]' },
+              { label: 'Resolved', value: st.resolved, tone: 'bg-[#E4F8EC] text-[#0B7A3B]' },
+              { label: 'High priority', value: st.high, tone: 'bg-[#F3F6F2] text-[#1D2420]' },
+            ].map((item) => (
+              <div key={item.label} className={`rounded-2xl px-3.5 py-3 ${item.tone}`}>
+                <p className="text-[24px] font-semibold leading-none">{item.value}</p>
+                <p className="mt-1.5 text-[13px] font-medium">{item.label}</p>
+              </div>
+            ))}
+          </div>
+        </PortalCard>
       </div>
     </div>
   );

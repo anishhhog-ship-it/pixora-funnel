@@ -45,3 +45,14 @@ yarn-error.log*
 
 # AI IDE artifacts
 .opencode/
+
+# Local database backups (contain customer data, never commit)
+backups/
+*.dump
+
+# Local app builds (not committed)
+/builds
+
+# Python bytecode
+__pycache__/
+*.pyc

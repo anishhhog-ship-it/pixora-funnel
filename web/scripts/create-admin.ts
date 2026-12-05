@@ -14,7 +14,11 @@ const supabase = createClient(supabaseUrl, supabaseServiceKey, {
 
 async function main() {
   const email = 'admin@pixoraautomations.com';
-  const password = 'Anish#2007';
+  const password = process.env.NEW_ADMIN_PASSWORD;
+  if (!password || password.length < 12) {
+    console.error('Set NEW_ADMIN_PASSWORD (12+ characters) before running this script.');
+    process.exit(1);
+  }
 
   // 1. Create or get user in GoTrue
   console.log('Creating auth user...');
@@ -26,7 +30,7 @@ async function main() {
 
   let userId;
   if (authErr) {
-    if (authErr.message.includes('already exists') || authErr.message.includes('already registered')) {
+    if (authErr.code === 'email_exists' || /already (been )?(exists|registered)/.test(authErr.message)) {
        console.log('User already exists in Auth, getting ID...');
        const { data: usersData } = await supabase.auth.admin.listUsers();
        const existingUser = usersData.users.find(u => u.email === email);
@@ -35,8 +39,11 @@ async function main() {
           return;
        }
        userId = existingUser.id;
-       // Update password just in case
-       await supabase.auth.admin.updateUserById(userId, { password });
+       const { error: updateErr } = await supabase.auth.admin.updateUserById(userId, { password });
+       if (updateErr) {
+          console.error('Could not update the password:', updateErr.message);
+          return;
+       }
        console.log('Updated existing user password.');
     } else {
        console.error("Auth error:", authErr);

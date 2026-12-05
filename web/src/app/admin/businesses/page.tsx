@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase/client';
 import { createAdminBusiness, getAdminBusinesses, updateDashboardStatus } from '@/services/adminService';
 import { Building2, Search, MoreHorizontal, Store, Plus, Filter, Download } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
+import { readableError } from '@/lib/readableError';
 
 export default function AdminBusinessesPage() {
   const searchParams = useSearchParams();
@@ -28,23 +29,23 @@ export default function AdminBusinessesPage() {
       setIsAddModalOpen(false);
       setNewBiz({ name: '', slug: '', category: '' });
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to provision business.');
+      setActionError(readableError(err, 'Unable to provision business.'));
     } finally {
       setIsSaving(false);
     }
   };
 
-  const suspendBusiness = async (business: any) => {
+  const setBusinessStatus = async (business: any, status: 'active' | 'suspended') => {
     setActionError('');
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('Your admin session has expired.');
-      await updateDashboardStatus(session.access_token, business.id, 'suspended', 'Suspended by administrator');
-      setBusinesses((current) => current.map((item) => item.id === business.id ? { ...item, status: 'suspended' } : item));
+      await updateDashboardStatus(session.access_token, business.id, status, status === 'suspended' ? 'Suspended by administrator' : 'Reactivated by administrator');
+      setBusinesses((current) => current.map((item) => item.id === business.id ? { ...item, status } : item));
       setSelectedBusiness(null);
       setOpenMenuId(null);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to suspend business.');
+      setActionError(readableError(err, 'Unable to update business status.'));
     }
   };
 
@@ -90,9 +91,9 @@ export default function AdminBusinessesPage() {
       <div className="flex justify-between items-end">
         <div>
           <h1 className="text-[28px] font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            Business Directory
+            Businesses
           </h1>
-          <p className="text-[15px] text-slate-500 mt-2">Manage all businesses using Pixora Funnel across the globe.</p>
+          <p className="text-[15px] text-slate-500 mt-2">Every business on Pixora Funnel.</p>
         </div>
         <div className="flex items-center gap-3">
           <button onClick={exportData} className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-4 py-2 shadow-sm hover:bg-slate-50 transition-colors">
@@ -120,7 +121,7 @@ export default function AdminBusinessesPage() {
           </div>
            <button onClick={() => setSearchQuery('')} className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 hover:bg-slate-50 transition-colors w-full sm:w-auto justify-center">
             <Filter className="w-4 h-4 text-slate-500" />
-             <span className="text-sm font-semibold text-slate-700">Clear search</span>
+              <span className="text-sm font-semibold text-slate-700">Clear search</span>
           </button>
         </div>
 
@@ -204,7 +205,7 @@ export default function AdminBusinessesPage() {
                         </div>
                         {openMenuId === b.id && (
                           <div className="absolute right-8 top-10 w-48 bg-white border border-slate-200 shadow-xl rounded-xl py-2 z-50 text-left flex flex-col">
-                             <button onClick={() => suspendBusiness(b)} disabled={b.status === 'suspended'} className="block w-full px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 text-left disabled:cursor-not-allowed disabled:text-slate-400">{b.status === 'suspended' ? 'Business Suspended' : 'Suspend Business'}</button>
+                              <button onClick={() => void setBusinessStatus(b, b.status === 'suspended' ? 'active' : 'suspended')} className="block w-full px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 text-left">{b.status === 'suspended' ? 'Reactivate Business' : 'Suspend Business'}</button>
                              <button onClick={() => { setSelectedBusiness(b); setOpenMenuId(null); }} className="block w-full px-4 py-2 text-sm text-blue-600 hover:bg-blue-50 text-left">View Details</button>
                           </div>
                         )}
@@ -298,7 +299,7 @@ export default function AdminBusinessesPage() {
                 <h4 className="font-semibold text-slate-800 mb-3">Quick Actions</h4>
                 <div className="flex gap-3">
                    <span className="flex-1 rounded-lg bg-slate-50 px-4 py-2 text-center text-xs font-medium text-slate-500">Owner actions require a linked account.</span>
-                   <button onClick={() => suspendBusiness(selectedBusiness)} disabled={selectedBusiness.status === 'suspended'} className="flex-1 rounded-lg bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-50">{selectedBusiness.status === 'suspended' ? 'Suspended' : 'Suspend'}</button>
+                    <button onClick={() => void setBusinessStatus(selectedBusiness, selectedBusiness.status === 'suspended' ? 'active' : 'suspended')} className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${selectedBusiness.status === 'suspended' ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-rose-50 text-rose-700 hover:bg-rose-100'}`}>{selectedBusiness.status === 'suspended' ? 'Reactivate' : 'Suspend'}</button>
                 </div>
               </div>
             </div>

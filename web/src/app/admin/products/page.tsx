@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
 import type { CommerceProduct } from '@/types/commerce';
+import { readableError } from '@/lib/readableError';
 
 type ProductForm = {
   productName: string;
@@ -87,7 +88,7 @@ export default function AdminProductsPage() {
       setInventoryTrackingAvailable(true);
     } catch (err) {
       setInventoryTrackingAvailable(false);
-      setError(err instanceof Error ? err.message : 'Unable to load the product catalog.');
+      setError(readableError(err, 'Unable to load the product catalog.'));
     } finally {
       setLoading(false);
     }
@@ -154,7 +155,7 @@ export default function AdminProductsPage() {
         description: form.description,
         priceInr,
         comparePriceInr,
-        imageUrl: form.imageUrl.trim() || '/products/placeholder.jpg',
+         imageUrl: form.imageUrl.trim() || '/products/nfc-review-card.jpg',
         badge: form.badge,
         isActive: form.isActive,
         sortOrder: Number(form.sortOrder) || 1,
@@ -193,7 +194,7 @@ export default function AdminProductsPage() {
       }
       closeEditor();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to save product.');
+      setError(readableError(err, 'Unable to save product.'));
     } finally {
       setSaving(false);
     }
@@ -217,7 +218,7 @@ export default function AdminProductsPage() {
       setProducts((current) => current.map((item) => item.id === updated.id ? updated : item));
       setMessage(`${updated.productName} is now ${updated.isActive ? 'active' : 'inactive'}.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to update product status.');
+      setError(readableError(err, 'Unable to update product status.'));
     } finally {
       setSavingProductId(null);
     }
@@ -228,10 +229,10 @@ export default function AdminProductsPage() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-blue-700">
-            <Package className="h-3.5 w-3.5" /> Commerce catalog
+            <Package className="h-3.5 w-3.5" /> Shop
           </div>
-          <h1 className="text-[28px] font-bold tracking-tight text-slate-900">Products &amp; Inventory</h1>
-          <p className="mt-2 max-w-2xl text-[15px] text-slate-500">Monitor the physical product catalog, pricing, active visibility, and stock signals used by commerce orders.</p>
+          <h1 className="text-[28px] font-bold tracking-tight text-slate-900">Products</h1>
+          <p className="mt-2 max-w-2xl text-[15px] text-slate-500">NFC cards, stands and other items you sell, with prices and stock.</p>
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50">

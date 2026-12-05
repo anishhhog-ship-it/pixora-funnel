@@ -14,8 +14,9 @@ import {
   MessageSquare,
   AlertCircle,
 } from 'lucide-react';
-import { createSalesIdempotencyKey, clearSalesIdempotencyKey, getPublicFunnelUrl } from '@/lib/salesClient';
+import { createSalesIdempotencyKey, clearSalesIdempotencyKey, getPublicFunnelUrl, generateBrowserPassword } from '@/lib/salesClient';
 import { CANONICAL_COMMERCIAL_PLANS } from '@/config/pricing';
+import { readableError } from '@/lib/readableError';
 
 type PaymentMethod = 'UPI' | 'Bank Transfer' | 'Cash';
 
@@ -50,7 +51,9 @@ function ConversionsPage() {
   const [category, setCategory] = useState('General Business');
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
-  const [customerPassword, setCustomerPassword] = useState('Client@1234');
+  const [customerPassword, setCustomerPassword] = useState('');
+  // Generated after mount so server and client render the same markup.
+  useEffect(() => { setCustomerPassword(generateBrowserPassword()); }, []);
   const [customerPhone, setCustomerPhone] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI');
   const [transactionReference, setTransactionReference] = useState('');
@@ -100,7 +103,7 @@ function ConversionsPage() {
           })));
         }
       } catch (e) {
-        setLoadError(e instanceof Error ? e.message : 'Sales conversion data could not be loaded.');
+        setLoadError(readableError(e, 'Sales conversion data could not be loaded.'));
       } finally {
         setLoading(false);
       }
@@ -189,7 +192,7 @@ function ConversionsPage() {
           planSlug: selectedPlanSlug,
           customerName: customerName.trim(),
           customerEmail: customerEmail.trim(),
-          customerPassword: customerPassword.trim() || 'Client@1234',
+          customerPassword: customerPassword.trim() || undefined,
           customerPhone: customerPhone.trim() || null,
           address: businessAddress.trim() || null,
           city: city.trim() || null,
@@ -210,7 +213,7 @@ function ConversionsPage() {
         setHandoverPackage(data.handover || { ...data.order, activationStatus: 'pending_payment' });
       }
     } catch (err: unknown) {
-      setErrorMessage(err instanceof Error ? err.message : 'Conversion failed');
+      setErrorMessage(readableError(err, 'Conversion failed'));
     } finally {
       setSubmitting(false);
     }
@@ -227,7 +230,7 @@ function ConversionsPage() {
   if (loading) {
     return (
       <div className="py-24 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-[#5356EC] border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-[#008044] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -238,10 +241,10 @@ function ConversionsPage() {
       <div>
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
           <ArrowRightLeft className="w-6 h-6 text-emerald-600" />
-          <span>Demo-to-Customer Conversion & Handover</span>
+          <span>Close a sale</span>
         </h1>
         <p className="text-xs text-slate-500 mt-1">
-          Record the sale and directly activate the client plan. Instant customer dashboard credentials, live funnel, and QR code provisioned immediately.
+          Record the payment and switch the customer live. Their login, review page and QR code are ready straight away.
         </p>
       </div>
 
@@ -267,14 +270,14 @@ function ConversionsPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2">
                  <span className="text-slate-500 font-semibold">{handoverPackage.activationStatus === 'active' ? 'Live Production Review Funnel' : 'Demo URL while payment is reviewed'}</span>
-               <p className="font-mono text-[#5356EC] break-all font-bold">
+               <p className="font-mono text-[#008044] break-all font-bold">
                  {handoverPackage.publicFunnelUrl?.startsWith('http') ? handoverPackage.publicFunnelUrl : getPublicFunnelUrl(handoverPackage.businessSlug || handoverPackage.publicFunnelUrl?.replace('/f/', '') || '')}
                </p>
               <a
                 href={handoverPackage.publicFunnelUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] text-[#5356EC] hover:underline pt-1 font-semibold"
+                className="inline-flex items-center gap-1 text-[11px] text-[#008044] hover:underline pt-1 font-semibold"
               >
                 <span>Test Live Customer Experience</span>
                 <ExternalLink className="w-3 h-3" />
@@ -291,6 +294,11 @@ function ConversionsPage() {
                 {handoverPackage.initialPassword && (
                   <p className="text-[11px] text-slate-700">
                     Password: <span className="text-emerald-700 font-mono font-bold bg-white px-2 py-0.5 rounded border border-emerald-200">{handoverPackage.initialPassword}</span>
+                  </p>
+                )}
+                {handoverPackage.accountNotice && (
+                  <p className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+                    {handoverPackage.accountNotice}
                   </p>
                 )}
                 <p className="text-[10px] text-slate-500 italic">
@@ -344,7 +352,7 @@ function ConversionsPage() {
                 setCustomerEmail('');
                 setTransactionReference('');
               }}
-              className="px-4 py-2 bg-[#5356EC] hover:bg-[#4346DB] text-white text-xs font-bold rounded-xl cursor-pointer"
+              className="px-4 py-2 bg-[#008044] hover:bg-[#00763F] text-white text-xs font-bold rounded-xl cursor-pointer"
             >
               Convert Another Deal
             </button>
@@ -364,7 +372,7 @@ function ConversionsPage() {
           <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 space-y-4 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
               <h3 className="font-bold text-sm text-slate-900 uppercase tracking-wider">
-                1. Prospect &amp; Demo Linkage (Optional)
+                1. Link a lead and demo (optional)
               </h3>
               <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 inline-flex items-center gap-1 w-fit">
                 <span>⚡ Fast Onboarding: Lead auto-generated if none selected</span>
@@ -394,9 +402,9 @@ function ConversionsPage() {
                       }
                     }
                   }}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                 >
-                  <option value="">-- Direct Onboarding (Auto-Generate New Lead) --</option>
+                  <option value="">New customer (creates a lead for you)</option>
                   {prospects.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.business_name} ({p.stage})
@@ -413,9 +421,9 @@ function ConversionsPage() {
                 <select
                   value={selectedDemoId}
                   onChange={(e) => setSelectedDemoId(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                 >
-                  <option value="">-- Direct Onboarding (No Demo Required - Auto-Create Funnel) --</option>
+                  <option value="">No demo (creates their review page)</option>
                   {demos.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.business_name} ({d.slug})
@@ -430,7 +438,7 @@ function ConversionsPage() {
           <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 space-y-4 shadow-xs">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-sm text-slate-900 uppercase tracking-wider">
-                2. Commercial Plan &amp; Offer Selection
+                2. Choose the plan
               </h3>
               <span className="text-[11px] text-slate-500 font-medium">
                 {plans.length} Packages Available
@@ -452,7 +460,7 @@ function ConversionsPage() {
                       onClick={() => setSelectedPlanSlug(pl.slug)}
                       className={`p-4 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between space-y-3 ${
                         isSelected
-                          ? 'bg-indigo-50/70 border-[#5356EC] shadow-xs ring-1 ring-[#5356EC]'
+                          ? 'bg-indigo-50/70 border-[#008044] shadow-xs ring-1 ring-[#008044]'
                           : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
                       }`}
                     >
@@ -476,7 +484,7 @@ function ConversionsPage() {
                         <p className="text-[11px] text-slate-500 leading-relaxed">{pl.description}</p>
                       </div>
 
-                      <div className="text-[10px] text-[#5356EC] font-semibold pt-1 flex items-center justify-between">
+                      <div className="text-[10px] text-[#008044] font-semibold pt-1 flex items-center justify-between">
                         <span>{isSelected ? '✓ Selected' : 'Click to Select'}</span>
                          <span className="text-[10px] text-slate-400">
                            {pl.is_lifetime ? 'Lifetime · No account cap' : 'Unavailable'}
@@ -508,7 +516,7 @@ function ConversionsPage() {
                   placeholder="e.g. Ramesh Sweets & Cafe / Apex Clinic"
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                 />
               </div>
 
@@ -517,7 +525,7 @@ function ConversionsPage() {
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                 >
                   <option value="General Business">General Business</option>
                   <option value="Restaurant & Cafe">Restaurant &amp; Cafe</option>
@@ -543,7 +551,7 @@ function ConversionsPage() {
                   placeholder="e.g. Ramesh Patel"
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                 />
               </div>
 
@@ -555,7 +563,7 @@ function ConversionsPage() {
                   placeholder="ramesh@business.com"
                   value={customerEmail}
                   onChange={(e) => setCustomerEmail(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                 />
               </div>
 
@@ -565,12 +573,9 @@ function ConversionsPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$';
-                      let pass = 'Px!';
-                      for (let i = 0; i < 6; i++) pass += chars.charAt(Math.floor(Math.random() * chars.length));
-                      setCustomerPassword(pass);
+                      setCustomerPassword(generateBrowserPassword());
                     }}
-                    className="text-[10px] font-bold text-[#5356EC] hover:underline cursor-pointer"
+                    className="text-[10px] font-bold text-[#008044] hover:underline cursor-pointer"
                   >
                     Generate
                   </button>
@@ -581,7 +586,7 @@ function ConversionsPage() {
                   placeholder="e.g. Client@1234"
                   value={customerPassword}
                   onChange={(e) => setCustomerPassword(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 font-mono placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 font-mono placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                 />
               </div>
 
@@ -592,7 +597,7 @@ function ConversionsPage() {
                   placeholder="9876543210"
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                 />
               </div>
             </div>
@@ -609,7 +614,7 @@ function ConversionsPage() {
                   placeholder="Shop/Office number, street, landmark"
                   value={businessAddress}
                   onChange={(e) => setBusinessAddress(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                 />
               </div>
 
@@ -620,7 +625,7 @@ function ConversionsPage() {
                   placeholder="e.g. Mumbai, Bandra West"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                 />
               </div>
             </div>
@@ -637,7 +642,7 @@ function ConversionsPage() {
                       setTransactionReference('');
                     }
                   }}
-                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                  className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                 >
                   <option value="UPI">UPI (GooglePay / PhonePe / Paytm)</option>
                   <option value="Bank Transfer">Bank Transfer / IMPS / NEFT</option>
@@ -664,7 +669,7 @@ function ConversionsPage() {
                     placeholder="12-digit UTR (e.g. 428190382910)"
                     value={transactionReference}
                     onChange={(e) => setTransactionReference(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                   />
                 </div>
               )}
@@ -687,7 +692,7 @@ function ConversionsPage() {
                       placeholder="Shop/Office number, street, landmark"
                       value={businessAddress}
                       onChange={(e) => setBusinessAddress(e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                     />
                   </div>
 
@@ -699,7 +704,7 @@ function ConversionsPage() {
                       placeholder="e.g. 400050"
                       value={pincode}
                       onChange={(e) => setPincode(e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
                     />
                   </div>
                 </div>
@@ -710,7 +715,7 @@ function ConversionsPage() {
           <button
             type="submit"
             disabled={submitting || !selectedPlan}
-            className="w-full py-4 rounded-xl bg-[#5356EC] hover:bg-[#4346DB] text-white font-bold text-sm shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+            className="w-full py-4 rounded-xl bg-[#008044] hover:bg-[#00763F] text-white font-bold text-sm shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
           >
             <CheckCircle2 className="w-5 h-5 stroke-[2.5]" />
             <span>

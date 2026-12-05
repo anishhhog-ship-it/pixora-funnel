@@ -27,7 +27,10 @@ import {
   Copy,
   Check,
   Calendar,
-  ChevronRight
+  ChevronRight,
+  Eye,
+  Share2,
+  Pencil,
 } from 'lucide-react';
 import Image from 'next/image';
 import { businessService, analyticsService, reviewService, menuService, getCatalogTerminology, googleBusinessProfileService } from '@/services';
@@ -41,6 +44,7 @@ import {
   PortalStatCard,
 } from '@/components/client-portal/PortalUI';
 import ProfileCompletionCard from '@/components/client-portal/ProfileCompletionCard';
+import PreviewOfferCard from '@/components/client-portal/PreviewOfferCard';
 
 export default function DashboardHome() {
   const [activeBiz, setActiveBiz] = useState<Business | null>(null);
@@ -66,6 +70,7 @@ export default function DashboardHome() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [copiedQrLink, setCopiedQrLink] = useState(false);
+  const [sharedLink, setSharedLink] = useState(false);
 
   // Date Selection State
   type DateRangePreset = 'today' | '7d' | '30d' | 'this_month' | '90d' | 'all' | 'custom';
@@ -210,7 +215,7 @@ export default function DashboardHome() {
   const bizName = activeBiz?.name || 'Your Business';
   const bizCategory = activeBiz?.category || 'Local Business';
   const bizSlug = activeBiz?.slug || 'your-business';
-  const primaryColor = activeBiz?.theme?.primaryColor || '#0B3D2E';
+  const primaryColor = activeBiz?.theme?.primaryColor || '#006B38';
 
   // Dynamic Terminology based on Category (Menu for restaurant/cafe, Catalogue for others)
   const terminology = getCatalogTerminology(activeBiz?.category);
@@ -235,6 +240,23 @@ export default function DashboardHome() {
   });
   const reviewTopics = Array.from(new Set(reviews.flatMap((review) => review.tags || []))).slice(0, 8);
 
+  const greeting = () => {
+    const hour = new Date().getHours();
+    return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  };
+
+  const shareMyPage = async () => {
+    const url = `${window.location.origin}/f/${activeBiz?.slug || ''}`;
+    try {
+      if (navigator.share) await navigator.share({ title: activeBiz?.name || 'Review us', url });
+      else {
+        await copyToClipboard(url);
+        setSharedLink(true);
+        setTimeout(() => setSharedLink(false), 1800);
+      }
+    } catch { /* closed */ }
+  };
+
   if (isLoading) {
     return <PortalLoadingState label="Loading your dashboard" />;
   }
@@ -248,11 +270,10 @@ export default function DashboardHome() {
       
       {/* ── Page Header ── */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <div className="flex items-center gap-2.5 mb-1 flex-wrap">
-            <h1 className="text-2xl font-bold text-slate-900">
-              Good Morning, <span className="font-normal block sm:inline mt-1 sm:mt-0">Here's how your business is doing</span>
-            </h1>
+        <div className="pxw-hero">
+          <span className="pxw-hello">{greeting()}</span>
+          <h1 className="pxw-name">{activeBiz?.name || 'Your business'}</h1>
+          <div className="pxw-badges">
             <GoogleConnectionBadge
               status={googleStatus}
               locationName={activeBiz?.name}
@@ -260,7 +281,12 @@ export default function DashboardHome() {
               compact
             />
           </div>
-          <p className="text-sm text-slate-500">Track reviews, customer engagement and manage your funnel — all in one place.</p>
+          <div className="pxw-quick" role="group" aria-label="Quick actions">
+            <a href={`/f/${activeBiz?.slug || ''}`} target="_blank" rel="noopener noreferrer"><span><Eye /></span>View page</a>
+            <button type="button" onClick={shareMyPage}><span><Share2 /></span>{sharedLink ? 'Copied' : 'Share link'}</button>
+            <Link href="/dashboard/qr"><span><QrCode /></span>Get QR</Link>
+            <Link href="/dashboard/settings"><span><Pencil /></span>Edit page</Link>
+          </div>
         </div>
 
         {/* Interactive Date Range Selector Dropdown */}
@@ -354,6 +380,8 @@ export default function DashboardHome() {
           )}
         </div>
       </div>
+
+      <PreviewOfferCard business={activeBiz} />
 
       <ProfileCompletionCard business={activeBiz} />
 
@@ -510,7 +538,7 @@ export default function DashboardHome() {
               <div className="space-y-0">
                 {filteredReviews.slice(0, 4).map((review, i) => (
                   <div key={review.reviewId} className={cn("flex gap-3 py-3", i !== 0 && "border-t border-slate-100")}>
-                    <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-white font-bold text-xs" style={{ backgroundColor: ['#8B5CF6', '#F59E0B', '#3B82F6', '#EF4444', '#10B981'][i % 5] }}>
+                    <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-white font-bold text-xs" style={{ backgroundColor: ['#ADDD6B', '#F59E0B', '#00AD5C', '#EF4444', '#10B981'][i % 5] }}>
                       {review.reviewerName.charAt(0)}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -813,14 +841,14 @@ export default function DashboardHome() {
           <div className="bg-blue-50 rounded-2xl border border-blue-100 p-5 flex items-start gap-4">
             <div className="w-10 h-16 bg-slate-900 rounded-lg flex items-center justify-center shrink-0 border-[3px] border-slate-800 relative overflow-hidden">
                <div className="absolute top-1 w-4 h-1 bg-slate-700 rounded-full"></div>
-               <Image src="/pixora-icon.png" width={20} height={20} alt="App" className="opacity-80 grayscale" />
+               <Image src="/pixora-mark-96.png" width={20} height={20} alt="App" />
             </div>
             <div>
               <h4 className="font-bold text-slate-900 text-sm mb-1">Take Reviews Anywhere</h4>
               <p className="text-[10px] text-slate-600 leading-relaxed mb-3">Use our mobile app to manage reviews, {terminology.isFood ? 'menu' : 'catalogue'} and QR codes.</p>
               <div className="flex gap-2">
-                <button className="bg-slate-900 text-white text-[9px] font-semibold px-2 py-1.5 rounded flex items-center gap-1">App Store</button>
-                <button className="bg-slate-900 text-white text-[9px] font-semibold px-2 py-1.5 rounded flex items-center gap-1">Google Play</button>
+                <Link href="/download" className="bg-slate-900 text-white text-[9px] font-semibold px-2 py-1.5 rounded flex items-center gap-1">Android app</Link>
+                <Link href="/download" className="bg-slate-900 text-white text-[9px] font-semibold px-2 py-1.5 rounded flex items-center gap-1">iPhone</Link>
               </div>
             </div>
           </div>

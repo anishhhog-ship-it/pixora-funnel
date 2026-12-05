@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw, Save, Settings, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
-import { getAdminSettings, updateAdminProfile } from '@/services/adminService';
+import { getAdminSettings, updateAdminProfile, updateAdminStatus } from '@/services/adminService';
+import { readableError } from '@/lib/readableError';
 
 type Admin = {
   id: string;
@@ -21,6 +22,8 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [currentAdminId, setCurrentAdminId] = useState<string | undefined>();
+  const [updatingAdminId, setUpdatingAdminId] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -31,19 +34,38 @@ export default function SettingsPage() {
 
       const result = await getAdminSettings(session.access_token);
       setAdmins(result.admins as Admin[]);
+      setCurrentAdminId(result.current.adminId);
       const currentAdmin = (result.admins as Admin[]).find(
         (admin: Admin) => admin.id === result.current.adminId,
       );
       setName(currentAdmin?.full_name || '');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load admin settings.');
+      setError(readableError(err, 'Unable to load admin settings.'));
     } finally {
       setLoading(false);
     }
   };
 
+  const toggleAdmin = async (admin: Admin) => {
+    setUpdatingAdminId(admin.id);
+    setMessage('');
+    setError('');
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Your admin session has expired.');
+      const updated = await updateAdminStatus(session.access_token, admin.id, !admin.is_active);
+      setAdmins((current) => current.map((item) => item.id === updated.id ? { ...item, is_active: updated.is_active } : item));
+      setMessage(`${admin.email} is now ${updated.is_active ? 'active' : 'inactive'}.`);
+    } catch (err) {
+      setError(readableError(err, 'Unable to update administrator status.'));
+    } finally {
+      setUpdatingAdminId(null);
+    }
+  };
+
   useEffect(() => {
-    void load();
+    const timer = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -64,7 +86,7 @@ export default function SettingsPage() {
       )));
       setMessage('Profile name saved.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to save profile.');
+      setError(readableError(err, 'Unable to save profile.'));
     } finally {
       setSaving(false);
     }
@@ -76,7 +98,7 @@ export default function SettingsPage() {
         <div>
           <h1 className="flex items-center gap-2 text-[28px] font-bold tracking-tight text-slate-900">
             <Settings className="h-7 w-7 text-blue-600" />
-            Admin Settings
+            Settings
           </h1>
           <p className="mt-2 text-[15px] text-slate-500">
             Manage verified platform administrators and your display name.
@@ -125,7 +147,7 @@ export default function SettingsPage() {
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[520px] text-left text-sm">
               <thead className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
-                <tr><th className="px-3 py-3">Name</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Role</th><th className="px-3 py-3">Status</th></tr>
+                <tr><th className="px-3 py-3">Name</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Role</th><th className="px-3 py-3">Status</th><th className="px-3 py-3 text-right">Action</th></tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {admins.map((admin: Admin) => (
@@ -134,9 +156,10 @@ export default function SettingsPage() {
                     <td className="px-3 py-3 text-slate-600">{admin.email}</td>
                     <td className="px-3 py-3 capitalize text-slate-600">{admin.role.replace('_', ' ')}</td>
                     <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${admin.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{admin.is_active ? 'Active' : 'Inactive'}</span></td>
+                    <td className="px-3 py-3 text-right"><button type="button" onClick={() => void toggleAdmin(admin)} disabled={updatingAdminId === admin.id || admin.id === currentAdminId} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">{updatingAdminId === admin.id ? 'Saving…' : admin.is_active ? 'Deactivate' : 'Activate'}</button></td>
                   </tr>
                 ))}
-                {!loading && admins.length === 0 && <tr><td colSpan={4} className="px-3 py-8 text-center text-slate-500">No administrator records were returned.</td></tr>}
+                {!loading && admins.length === 0 && <tr><td colSpan={5} className="px-3 py-8 text-center text-slate-500">No administrator records were returned.</td></tr>}
               </tbody>
             </table>
           </div>

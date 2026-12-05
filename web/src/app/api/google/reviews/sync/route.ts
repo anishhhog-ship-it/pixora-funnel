@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getValidGoogleToken } from '@/lib/google/tokens';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
+import { ownerIdsFor } from '@/services/ownerProfile';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,12 +74,14 @@ async function assertBusinessAccess(req: NextRequest, businessId: string, admin:
     return NextResponse.json({ success: false, status: 'requires_auth', message: 'Your session is invalid or expired. Please sign in again.' }, { status: 401 });
   }
 
+  // Ownership may be stored under the login id or the profile id.
+  const ownerIds = await ownerIdsFor(admin, user.id);
   const [{ data: business }, { data: membership }] = await Promise.all([
-    admin.from('businesses').select('id').eq('id', businessId).eq('owner_id', user.id).maybeSingle(),
-    admin.from('business_members').select('business_id').eq('business_id', businessId).eq('user_id', user.id).maybeSingle(),
+    admin.from('businesses').select('id').eq('id', businessId).in('owner_id', ownerIds).limit(1),
+    admin.from('business_members').select('business_id').eq('business_id', businessId).in('user_id', ownerIds).limit(1),
   ]);
 
-  if (!business && !membership) {
+  if (!business?.length && !membership?.length) {
     return NextResponse.json({ success: false, error: 'You do not have access to this business.' }, { status: 403 });
   }
 

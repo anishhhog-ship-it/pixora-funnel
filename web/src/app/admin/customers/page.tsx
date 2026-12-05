@@ -17,7 +17,10 @@ export default function CustomersPage() {
   
   const filtered = customers.filter(c => 
     c.name?.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    c.email?.toLowerCase().includes(searchQuery.toLowerCase())
+    c.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    c.phone?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    c.business?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    c.business?.category?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const exportData = () => {
@@ -64,11 +67,11 @@ export default function CustomersPage() {
   };
 
   return (
-    <div className="p-8 max-w-[1400px] mx-auto w-full">
+    <div className="mx-auto w-full max-w-[1400px] pb-10">
       <div className="flex justify-between items-end mb-6">
         <div>
-          <h1 className="text-2xl font-bold font-serif text-slate-900">Customer Management</h1>
-          <p className="text-sm text-slate-500 mt-1">View all registered platform users and their business statuses.</p>
+          <h1 className="text-2xl font-bold text-slate-900">Customers</h1>
+          <p className="text-sm text-slate-500 mt-1">Everyone who signed up, and the business they run.</p>
         </div>
         <div className="flex gap-3">
            <button onClick={exportData} className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium hover:bg-slate-50">

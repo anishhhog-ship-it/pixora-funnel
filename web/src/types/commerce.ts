@@ -86,6 +86,7 @@ export interface CommerceOrder {
   orderNumber: string;
   customerId: string;
   businessId: string | null;
+  businessName?: string | null;
   customerName: string;
   customerEmail: string;
   customerPhone: string;

@@ -29,6 +29,8 @@ export function resolveBusinessPlanStatus(
 
   if (planStatus === 'active') return 'active';
   if (planStatus === 'expired') return 'expired';
+  // Free preview: built but not published until paid. No time limit.
+  if (planStatus === 'draft') return 'draft';
   if (planStatus === 'trial') {
     return isExpiredAt(row.trial_expires_at, now) ? 'expired' : 'trial';
   }
@@ -49,12 +51,19 @@ export function isPaidBusiness(
   return resolveBusinessPlanStatus(row, now) === 'active';
 }
 
+/** An unpaid free preview: the owner can build and check it, customers cannot use it. */
+export function isDraftBusiness(row: BusinessEntitlementRow): boolean {
+  return row.plan_status?.trim().toLowerCase() === 'draft';
+}
+
 export function isBusinessAccessExpired(
   row: BusinessEntitlementRow,
   demoExpiresAt?: string | null,
   now = Date.now(),
 ): boolean {
   if (isPaidBusiness(row, now)) return false;
+  // A preview never expires; it is simply not published yet.
+  if (isDraftBusiness(row)) return false;
 
   return (
     resolveBusinessPlanStatus(row, now) === 'expired' ||

@@ -5,6 +5,7 @@ import { AlertTriangle, Check, ChevronRight, Download, Eye, Filter, Package, Ref
 import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
 import type { CommerceOrder, CommerceOrderStatus } from '@/types/commerce';
+import { readableError } from '@/lib/readableError';
 
 const STATUS_OPTIONS = [
   { key: 'pending_admin_review', label: 'Pending admin review' },
@@ -17,7 +18,7 @@ const STATUS_OPTIONS = [
 ] as const;
 
 function businessName(order: CommerceOrder) {
-  return order.businessId || '—';
+  return order.businessName || order.businessId || '—';
 }
 
 function statusClass(statusKey: string) {
@@ -51,7 +52,7 @@ export default function AdminOrdersPage() {
       if (!response.ok || !result.success) throw new Error(result.error || 'Unable to load commerce orders.');
       setOrders(result.orders || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load commerce orders.');
+      setError(readableError(err, 'Unable to load commerce orders.'));
     } finally {
       setLoading(false);
     }
@@ -106,7 +107,7 @@ export default function AdminOrdersPage() {
       setOrders((current) => current.map((order) => order.id === updated.id ? updated : order));
       setSelectedOrder(updated);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to update order status.');
+      setError(readableError(err, 'Unable to update order status.'));
     } finally {
       setUpdating(false);
     }
@@ -116,9 +117,9 @@ export default function AdminOrdersPage() {
     <div className="mx-auto w-full max-w-[1600px] space-y-6 pb-12">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-purple-100 bg-purple-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-purple-700"><Package className="h-3.5 w-3.5" /> Commerce monitoring</div>
+          <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-purple-100 bg-purple-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-purple-700"><Package className="h-3.5 w-3.5" /> Shop</div>
           <h1 className="text-[28px] font-bold tracking-tight text-slate-900">Orders</h1>
-          <p className="mt-2 text-[15px] text-slate-500">Review customer order details, product lines, fulfillment information, and status changes.</p>
+          <p className="mt-2 text-[15px] text-slate-500">Orders for NFC cards and stands: items, delivery details and status.</p>
         </div>
         <div className="flex items-center gap-2"><button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh</button><button type="button" onClick={exportOrders} disabled={!filteredOrders.length} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50"><Download className="h-4 w-4" /> Export</button></div>
       </div>

@@ -37,7 +37,7 @@ export default function PrivateFeedbackPage() {
   const feedbackTopics = Array.isArray(savedFeedbackTopics) && savedFeedbackTopics.length > 0
     ? savedFeedbackTopics.filter((topic): topic is string => typeof topic === 'string' && topic.trim().length > 0).slice(0, 8)
     : getPrivateFeedbackTopics(business?.category);
-  const primaryColor = business?.theme?.primaryColor || '#0B3D2E';
+  const primaryColor = business?.theme?.primaryColor || '#006B38';
   const combinedAddress = [business?.address, business?.city]
     .filter((value): value is string => Boolean(value && value.trim()))
     .map((value) => value.trim())
@@ -148,7 +148,7 @@ export default function PrivateFeedbackPage() {
        )}
 
        {!isSubmitted ? (
-         <Card className="w-full rounded-[2rem] border border-white/60 bg-[#FDFBF7] p-6 text-gray-900 shadow-[0_24px_70px_rgba(0,0,0,0.22)] sm:p-7">
+         <Card className="w-full rounded-[2rem] border border-white/60 bg-[#F7F8F5] p-6 text-gray-900 shadow-[0_24px_70px_rgba(0,0,0,0.22)] sm:p-7">
            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-800">
             <HeartHandshake className="w-6 h-6" />
           </div>
@@ -260,7 +260,7 @@ export default function PrivateFeedbackPage() {
           </form>
         </Card>
       ) : (
-         <Card className="w-full rounded-[2rem] border border-white/60 bg-[#FDFBF7] p-7 text-center text-gray-900 shadow-[0_24px_70px_rgba(0,0,0,0.22)] animate-in zoom-in-95 duration-300">
+         <Card className="w-full rounded-[2rem] border border-white/60 bg-[#F7F8F5] p-7 text-center text-gray-900 shadow-[0_24px_70px_rgba(0,0,0,0.22)] animate-in zoom-in-95 duration-300">
           <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4 text-emerald-700">
             <CheckCircle2 className="w-10 h-10" />
           </div>

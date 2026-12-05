@@ -2,8 +2,11 @@ import type { Metadata } from 'next';
 import { getPublicFunnelResolution } from '@/services/publicFunnelResolver';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
-import { Lock, AlertTriangle, PhoneCall, Sparkles } from 'lucide-react';
+import { Check, ChevronRight, MessageCircle, ShieldCheck } from 'lucide-react';
+import { PixoraMark } from '@/components/brand/PixoraBrand';
+import { getPublicPlans } from '@/services/publicSiteService';
 import UnlockFunnelClient from './UnlockFunnelClient';
+import DraftGate from './DraftGate';
 
 const FALLBACK_TITLE = 'Pixora Funnel';
 
@@ -52,10 +55,16 @@ export default async function FunnelLayout({
 
   // The resolver reads both sales_demos.expires_at and the canonical business
   // entitlement on every server request. Paid lifetime rows bypass both clocks.
-  const isExpired = resolution.isLocked;
+  const isDraft = resolution.lockReason === 'draft';
+  const isExpired = resolution.isLocked && !isDraft;
+  const plans = resolution.isLocked ? await getPublicPlans() : null;
+  const planChoices = plans ? [
+    { slug: 'lifetime_software_nfc' as const, name: 'Lifetime + NFC card', note: 'Card delivered to your door', priceInr: plans.lifetime_software_nfc.priceInr },
+    { slug: 'lifetime_software' as const, name: 'Lifetime software', note: 'QR review page, no card', priceInr: plans.lifetime_software.priceInr },
+  ] : [];
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-white text-slate-900 font-sans selection:bg-blue-100 selection:text-blue-900">
+    <div className="relative min-h-screen overflow-x-hidden bg-white text-slate-900 font-sans selection:bg-[#CEF993] selection:text-black">
       {/* ── Soft Ambient Background Gradients (Subtle Light Blue & Mint Green) ── */}
       <div 
         className="fixed inset-0 pointer-events-none z-0 overflow-hidden" 
@@ -65,7 +74,7 @@ export default async function FunnelLayout({
         <div 
           className="absolute -top-24 -right-24 h-96 w-96 rounded-full blur-3xl opacity-60"
           style={{
-            background: 'radial-gradient(circle, rgba(186, 230, 253, 0.55) 0%, rgba(224, 242, 254, 0.2) 70%, transparent 100%)'
+            background: 'radial-gradient(circle, rgba(206, 249, 147, 0.45) 0%, rgba(244, 254, 231, 0.2) 70%, transparent 100%)'
           }}
         />
         {/* Soft mint-green ambient bloom mid-left */}
@@ -79,73 +88,68 @@ export default async function FunnelLayout({
         <div 
           className="absolute -bottom-24 -right-16 h-80 w-80 rounded-full blur-3xl opacity-45"
           style={{
-            background: 'radial-gradient(circle, rgba(191, 219, 254, 0.4) 0%, rgba(240, 249, 255, 0.1) 70%, transparent 100%)'
+            background: 'radial-gradient(circle, rgba(167, 243, 208, 0.35) 0%, rgba(240, 253, 244, 0.1) 70%, transparent 100%)'
           }}
         />
       </div>
 
       {/* ── Main Funnel Container (Mobile-first, centered) ── */}
       <div className="relative z-10 mx-auto flex w-full max-w-md min-h-screen flex-col px-4 py-4 sm:px-6 sm:py-6">
-        {isExpired ? (
-          <main className="my-auto w-full">
-            <div className="mx-auto w-full max-w-sm rounded-[32px] border border-rose-200 bg-white p-6 text-center text-slate-900 shadow-xl sm:p-7">
-              {/* Lock Badge Icon */}
-              <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-tr from-rose-500 to-rose-600 text-white flex items-center justify-center shadow-lg shadow-rose-500/25">
-                <Lock className="w-8 h-8" />
+        {isDraft ? (
+          <DraftGate slug={businessSlug} businessId={business.id || businessSlug} businessName={business.name || 'This business'} plans={planChoices}>
+            {children}
+          </DraftGate>
+        ) : isExpired && plans ? (
+          <main className="pxb my-auto w-full py-4">
+            <div style={{ background: '#fff', border: '1px solid #ECEEEA', borderRadius: 28, padding: '28px 20px 22px', textAlign: 'center', boxShadow: '0 30px 60px -36px rgba(0,40,20,.35)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+              <span className="pxb-orb" style={{ width: 60, height: 60 }} aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></svg>
+              </span>
+              <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.12em', textTransform: 'uppercase', color: '#004325', background: '#F4FEE7', border: '1px solid #DBEFD2', padding: '5px 11px', borderRadius: 999 }}>Paused</span>
+              <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600, letterSpacing: '-.03em', lineHeight: 1.15 }}>{business.name}&apos;s review page is paused</h1>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: '#5E625F' }}>Pay once to go live again. Your link, QR code and settings stay exactly the same.</p>
+              <div style={{ width: '100%', marginTop: 6 }}>
+                <UnlockFunnelClient
+                  businessId={business.id || businessSlug}
+                  businessName={business.name || 'Your business'}
+                  plans={planChoices}
+                />
               </div>
-
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold uppercase tracking-wider mb-2.5">
-                <AlertTriangle className="w-3.5 h-3.5" />
-                <span>Scanner Inactive</span>
-              </div>
-
-              <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-tight">
-                Free Trial Has Ended
-              </h2>
-
-              <p className="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
-                The free trial for <strong>{business.name}</strong> review funnel has concluded and this scanner has been paused.
+              <p style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#6B6F6C' }}>
+                <ShieldCheck className="h-3.5 w-3.5 text-[#008044]" aria-hidden="true" />
+                Secured by Cashfree · UPI, cards, net banking
               </p>
-
-              {/* Requirement Box */}
-              <div className="my-5 p-3.5 bg-amber-50 rounded-2xl border border-amber-200 text-left text-xs text-amber-950 space-y-1.5">
-                <p className="font-bold flex items-center gap-1.5 text-amber-900">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                  <span>How to Unlock Your Funnel:</span>
-                </p>
-                <p className="text-[12px] text-amber-800 leading-relaxed">
-                  Activate a plan to re-activate your customer review system and turn on AI Auto Reply:
-                </p>
-                <div className="pt-1 space-y-1 text-[11px] text-slate-700 font-medium">
-                   <div>• <strong>₹2,599:</strong> Lifetime Software (without NFC card)</div>
-                   <div>• <strong>₹2,999:</strong> Lifetime Software + NFC card delivered to your doorstep</div>
-                </div>
-              </div>
-
-              {/* Purchase & Unlock Buttons */}
-              <UnlockFunnelClient businessId={business.id || businessSlug} businessName={business.name || 'Your Business'} />
-
-              <div className="space-y-2 pt-1">
-                <a
-                  href={`https://wa.me/919257378047?text=${encodeURIComponent(
-                    `Hi Admin! Please unlock the QR review scanner for ${business.name}.`
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
-                >
-                  <PhoneCall className="w-3.5 h-3.5 text-slate-600" />
-                  <span>Request Admin to Unlock (+91 92573 78047)</span>
-                </a>
-
-                <a
-                  href="tel:9257378047"
-                  className="block text-center text-[11px] text-slate-500 hover:text-slate-900 font-medium pt-1"
-                >
-                  Direct Call: +91 92573 78047
-                </a>
+              <div style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                {['Goes live instantly', 'No monthly fee', 'Same QR and link', 'Lifetime access'].map((item) => (
+                  <span key={item} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#3A3F3B', background: '#F7F8F5', borderRadius: 10, padding: '9px 10px', textAlign: 'left' }}>
+                    <Check className="h-3.5 w-3.5 shrink-0 text-[#008044]" aria-hidden="true" />{item}
+                  </span>
+                ))}
               </div>
             </div>
+
+            <a
+              href={`https://wa.me/919257378047?text=${encodeURIComponent(`Hi Pixora, I need help with the review page for ${business.name}.`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid #ECEEEA', borderRadius: 18, padding: '14px 16px', textDecoration: 'none', color: '#000' }}
+            >
+              <span style={{ width: 40, height: 40, borderRadius: 12, background: '#F4FEE7', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <MessageCircle className="h-5 w-5 text-[#008044]" aria-hidden="true" />
+              </span>
+              <span style={{ flex: 1, textAlign: 'left' }}>
+                <span style={{ display: 'block', fontSize: 14.5, fontWeight: 600 }}>Need help paying?</span>
+                <span style={{ display: 'block', fontSize: 12.5, color: '#6B6F6C' }}>Chat with us on WhatsApp · +91 92573 78047</span>
+              </span>
+              <ChevronRight className="h-4 w-4 text-[#6B6F6C]" aria-hidden="true" />
+            </a>
+
+            <p style={{ margin: '14px 8px 0', textAlign: 'center', fontSize: 12, lineHeight: 1.5, color: '#6B6F6C' }}>
+              Visiting as a customer? This review page will be back soon. Thank you for your patience.
+            </p>
+            <p style={{ margin: '10px 0 0', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6, fontSize: 11.5, color: '#6B6F6C' }}>
+              <PixoraMark size={16} sparkle={false} /> Powered by Pixora Funnel
+            </p>
           </main>
         ) : (
           children

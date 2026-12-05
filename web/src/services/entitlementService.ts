@@ -1,4 +1,6 @@
-'use server';
+// SECURITY: deliberately NOT a 'use server' module. These helpers take a raw
+// userId/businessId and do no authorization, so they must only be called from
+// server code that has already checked access, never exposed as server actions.
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 
 export async function getAccountAccess(userId: string) {

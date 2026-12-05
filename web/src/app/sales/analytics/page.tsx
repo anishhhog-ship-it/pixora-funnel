@@ -46,7 +46,7 @@ export default function SalesAnalyticsReportPage() {
   if (loading) {
     return (
       <div className="py-24 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-[#5356EC] border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-[#008044] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -69,11 +69,11 @@ export default function SalesAnalyticsReportPage() {
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       <div>
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-          <BarChart3 className="w-6 h-6 text-[#5356EC]" />
-          <span>Sales Telemetry &amp; Conversion Analytics</span>
+          <BarChart3 className="w-6 h-6 text-[#008044]" />
+          <span>Reports</span>
         </h1>
         <p className="text-xs text-slate-500 mt-1">
-          Real-time pipeline progression, deal velocity, and verified commercial revenue.
+          How your leads move through each stage, and the money collected.
         </p>
       </div>
 
@@ -90,7 +90,7 @@ export default function SalesAnalyticsReportPage() {
         <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
           <span className="text-slate-500 text-xs font-semibold">Interactive Demos</span>
           <p className="text-2xl font-bold text-slate-900 mt-2">{metrics?.demosCreated || 0}</p>
-          <span className="text-[11px] text-[#5356EC] font-medium mt-1 inline-block">
+          <span className="text-[11px] text-[#008044] font-medium mt-1 inline-block">
             {metrics?.demosShared || 0} Shared with prospects
           </span>
         </div>
@@ -141,7 +141,7 @@ export default function SalesAnalyticsReportPage() {
                 </div>
                 <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-[#5356EC] rounded-full transition-all duration-500"
+                    className="h-full bg-[#008044] rounded-full transition-all duration-500"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -184,7 +184,7 @@ export default function SalesAnalyticsReportPage() {
                     Leads: <strong className="text-slate-900">{t.leads}</strong>
                   </span>
                   <span className="text-indigo-700">
-                    Demos: <strong className="text-[#5356EC]">{t.demos}</strong>
+                    Demos: <strong className="text-[#008044]">{t.demos}</strong>
                   </span>
                   <span className="text-emerald-700">
                     Won: <strong>{t.conversions}</strong>

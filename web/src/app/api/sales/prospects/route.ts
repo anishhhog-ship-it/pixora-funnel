@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { databaseFailure } from '@/services/salesServer';
 import { verifySalesStaffAccess, extractAuthToken } from '@/services/salesAuthService';
+import { quotePostgrestValue, escapeIlike } from '@/services/salesValidation';
 
 export async function GET(req: NextRequest) {
   try {
@@ -36,7 +37,8 @@ export async function GET(req: NextRequest) {
     }
 
     if (search) {
-      query = query.or(`business_name.ilike.%${search}%,contact_name.ilike.%${search}%,phone.ilike.%${search}%,city.ilike.%${search}%`);
+      const pattern = quotePostgrestValue(`%${escapeIlike(search)}%`);
+      query = query.or(`business_name.ilike.${pattern},contact_name.ilike.${pattern},phone.ilike.${pattern},city.ilike.${pattern}`);
     }
 
     const { data: prospects, error } = await query;
@@ -90,12 +92,12 @@ export async function POST(req: NextRequest) {
       const conditions: string[] = [];
 
       if (phone && phone.trim()) {
-        conditions.push(`phone.eq.${phone.trim()}`);
+        conditions.push(`phone.eq.${quotePostgrestValue(phone.trim())}`);
       }
       if (email && email.trim()) {
-        conditions.push(`email.ilike.${email.trim()}`);
+        conditions.push(`email.ilike.${quotePostgrestValue(escapeIlike(email.trim()))}`);
       }
-      conditions.push(`business_name.ilike.${businessName.trim()}`);
+      conditions.push(`business_name.ilike.${quotePostgrestValue(escapeIlike(businessName.trim()))}`);
 
       duplicateQuery = duplicateQuery.or(conditions.join(','));
       const duplicateResult = await duplicateQuery.limit(1);

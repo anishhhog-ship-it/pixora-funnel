@@ -1,6 +1,7 @@
 'use server';
 
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
+import { findPlatformAdmin } from '@/services/staffIdentity';
 
 export interface AdminSession {
   isAdmin: boolean;
@@ -18,22 +19,10 @@ export async function verifyAdminAccess(token: string): Promise<AdminSession> {
       return { isAdmin: false };
     }
 
-    const { data: adminRecord, error: adminErr } = await supabase
-      .from('platform_admins' as any)
-      .select('*')
-      .or(`auth_user_id.eq.${user.id},email.ilike.${user.email}`)
-      .eq('is_active', true)
-      .maybeSingle();
-
-    if (adminErr || !adminRecord) {
-      if (user.email?.toLowerCase() === 'admin@pixoraautomations.com') {
-        return {
-          isAdmin: true,
-          role: 'super_admin',
-          adminId: user.id,
-          email: user.email,
-        };
-      }
+    // Admin access comes only from an active platform_admins row linked to this
+    // auth user (no hardcoded emails, no unescaped email matching).
+    const adminRecord = await findPlatformAdmin(supabase, user);
+    if (!adminRecord || adminRecord.is_active === false) {
       return { isAdmin: false };
     }
 
@@ -86,14 +75,16 @@ export async function getAdminDashboardStats(token: string) {
     { count: activeTrials },
     { count: expiredTrials },
     { count: qrScans },
+    { count: connectedGoogle },
   ] = await Promise.all([
     supabase.from('profiles').select('id', { count: 'exact', head: true }),
     supabase.from('businesses').select('id', { count: 'exact', head: true }),
     supabase.from('businesses').select('id', { count: 'exact', head: true }).eq('status', 'active'),
     supabase.from('businesses').select('id', { count: 'exact', head: true }).eq('status', 'suspended'),
-    supabase.from('subscriptions').select('id', { count: 'exact', head: true }).eq('status', 'trial'),
-    supabase.from('subscriptions').select('id', { count: 'exact', head: true }).eq('status', 'expired'),
+    supabase.from('trials').select('id', { count: 'exact', head: true }).eq('status', 'active'),
+    supabase.from('trials').select('id', { count: 'exact', head: true }).eq('status', 'expired'),
     supabase.from('qr_events').select('id', { count: 'exact', head: true }),
+    supabase.from('google_integrations').select('id', { count: 'exact', head: true }).eq('status', 'Connected'),
   ]);
 
   return {
@@ -104,7 +95,7 @@ export async function getAdminDashboardStats(token: string) {
     activeTrials: activeTrials || 0,
     expiredTrials: expiredTrials || 0,
     totalQrScans: qrScans || 0,
-    connectedGoogle: 0, // Would need joining with google_integrations
+    connectedGoogle: connectedGoogle || 0,
   };
 }
 
@@ -336,12 +327,17 @@ export async function getAdminSystemHealth(token: string) {
   const session = await verifyAdminAccess(token);
   if (!session.isAdmin) throw new Error('Unauthorized');
   const supabase = getSupabaseAdminClient();
-  const tables = ['profiles', 'businesses', 'funnels', 'qr_codes', 'qr_events', 'google_reviews', 'support_tickets', 'orders', 'admin_audit_logs'];
+  const tables = [
+    'profiles', 'businesses', 'funnels', 'qr_codes', 'qr_events', 'google_reviews',
+    'plans', 'plan_features', 'trials', 'google_integrations', 'support_tickets',
+    'notifications', 'orders', 'order_items', 'product_catalog', 'product_inventory', 'commerce_orders',
+    'commerce_order_items', 'commerce_order_status_history', 'admin_audit_logs',
+  ];
   const checks = await Promise.all(tables.map(async (table) => {
     const { count, error } = await (supabase as any).from(table).select('id', { count: 'exact', head: true });
     return { table, status: error ? 'error' : 'ok', count: count || 0, error: error?.message || null };
   }));
-  const { data: logs } = await (supabase as any).from('system_logs').select('id, level, source, message, created_at').order('created_at', { ascending: false }).limit(20);
+  const { data: logs } = await (supabase as any).from('system_logs').select('id, level, source, message, created_at').neq('source', 'ai_review_draft').order('created_at', { ascending: false }).limit(20);
   return { checks, logs: logs || [], checkedAt: new Date().toISOString() };
 }
 
@@ -372,6 +368,24 @@ export async function updateAdminProfile(token: string, fullName: string) {
   const { data, error } = await (supabase as any).from('platform_admins').update({ full_name: name, updated_at: new Date().toISOString() }).eq('id', session.adminId).select('*').single();
   if (error) throw error;
   await logAdminAction(token, 'Update Admin Profile', 'platform_admin', session.adminId, `Updated name to ${name}`);
+  return data;
+}
+
+export async function updateAdminStatus(token: string, adminId: string, isActive: boolean) {
+  const session = await verifyAdminAccess(token);
+  if (!session.isAdmin || !session.adminId) throw new Error('Unauthorized');
+  if (!adminId) throw new Error('Administrator id is required');
+  if (adminId === session.adminId) throw new Error('You cannot deactivate your own administrator account.');
+
+  const supabase = getSupabaseAdminClient();
+  const { data, error } = await (supabase as any)
+    .from('platform_admins')
+    .update({ is_active: isActive, updated_at: new Date().toISOString() })
+    .eq('id', adminId)
+    .select('id, auth_user_id, email, full_name, role, is_active, created_at, updated_at')
+    .single();
+  if (error) throw error;
+  await logAdminAction(token, isActive ? 'Activate Admin' : 'Deactivate Admin', 'platform_admin', adminId, `Active: ${isActive}`);
   return data;
 }
 
@@ -561,7 +575,7 @@ function normalizeAdminProduct(product: Record<string, unknown>): AdminProduct {
     description: String(product.description || ''),
     priceInr: numericValue(product.price_inr ?? product.price, 0) || 0,
     comparePriceInr: numericValue(product.compare_price_inr ?? product.compare_price),
-    imageUrl: String(product.image_url || ''),
+    imageUrl: String(product.image_url || '/products/nfc-review-card.jpg'),
     badge: String(product.badge || ''),
     isActive: product.is_active !== false,
     sortOrder: numericValue(product.sort_order, 0) || 0,
@@ -612,7 +626,7 @@ export async function createAdminProduct(token: string, input: AdminProductInput
       description: input.description?.trim() || null,
       price_inr: input.priceInr,
       compare_price_inr: input.comparePriceInr ?? null,
-      image_url: input.imageUrl?.trim() || '/products/placeholder.jpg',
+      image_url: input.imageUrl?.trim() || '/products/nfc-review-card.jpg',
       badge: input.badge?.trim() || null,
       is_active: input.isActive !== false,
       sort_order: input.sortOrder ?? 1,
@@ -648,7 +662,7 @@ export async function updateAdminProduct(token: string, productId: string, input
     update.price_inr = input.priceInr;
   }
   if (input.comparePriceInr !== undefined) update.compare_price_inr = input.comparePriceInr;
-  if (input.imageUrl !== undefined) update.image_url = input.imageUrl.trim() || '/products/placeholder.jpg';
+  if (input.imageUrl !== undefined) update.image_url = input.imageUrl.trim() || '/products/nfc-review-card.jpg';
   if (input.badge !== undefined) update.badge = input.badge.trim() || null;
   if (input.isActive !== undefined) update.is_active = input.isActive;
   if (input.sortOrder !== undefined) update.sort_order = input.sortOrder;
@@ -796,12 +810,14 @@ export async function replyToSupportTicket(token: string, ticketId: string, repl
         message: replyMessage.length > 120 ? `${replyMessage.slice(0, 120)}...` : replyMessage,
         type: 'ticket_reply',
         read: false,
+        link: '/dashboard/support',
       });
     } catch (e) {
       console.warn('Could not insert notification into Supabase:', e);
     }
   }
 
+  await logAdminAction(token, 'Reply to Support Ticket', 'support_ticket', ticketId, `Status: ${status}`);
   return ticket;
 }
 
@@ -829,11 +845,13 @@ export async function broadcastAdminNotification(token: string, payload: {
       message: payload.message,
       type: payload.type || 'admin_broadcast',
       read: false,
+      link: payload.link || null,
     }));
   if (rows.length === 0) return [];
   const { data, error } = await (supabase as any).from('notifications').insert(rows).select();
 
   if (error) throw error;
+  await logAdminAction(token, 'Broadcast Notification', 'notification', payload.businessId || 'all-businesses', `Recipients: ${rows.length}`);
   return data;
 }
 
@@ -859,10 +877,10 @@ export async function getAdminDashboardData(token: string, days: number = 10) {
   const activeDashboards = activeDashboardsCount || 0;
   const suspendedAccounts = suspendedAccountsCount || 0;
   const pendingAccounts = pendingAccountsCount || 0;
-  const inactiveAccounts = totalBusinesses ? totalBusinesses - activeDashboards - suspendedAccounts - pendingAccounts : 0;
+  const inactiveAccounts = totalBusinesses ? Math.max(0, totalBusinesses - activeDashboards - suspendedAccounts - pendingAccounts) : 0;
 
-  const { data: subs } = await (supabase as any).from('trials').select('status, expires_at');
-  const activeTrials = subs?.filter((s: any) => s.status === 'active').length || 0;
+  const { data: trials } = await (supabase as any).from('trials').select('status, expires_at');
+  const activeTrials = trials?.filter((trial: any) => trial.status === 'active' && trial.expires_at && new Date(trial.expires_at) > new Date()).length || 0;
 
   let connectedGoogle = 0;
   try {
@@ -935,7 +953,7 @@ export async function getAdminDashboardData(token: string, days: number = 10) {
     };
   });
 
-  const totalB = totalBusinesses || 1;
+  const totalB = totalBusinesses || 0;
   const accountStatusData = [
     { name: 'Active', value: activeDashboards, color: '#10B981' },
     { name: 'Trial', value: activeTrials, color: '#F59E0B' },
@@ -990,9 +1008,9 @@ export async function getAdminDashboardData(token: string, days: number = 10) {
   let trialExpiring: any[] = [];
   try {
     const { data: expiringSubs } = await (supabase as any)
-      .from('subscriptions')
+      .from('trials')
       .select('expires_at, businesses(name, category, profiles(full_name))')
-      .eq('status', 'trial')
+      .eq('status', 'active')
       .gt('expires_at', new Date().toISOString())
       .order('expires_at', { ascending: true })
       .limit(5);
@@ -1016,23 +1034,38 @@ export async function getAdminDashboardData(token: string, days: number = 10) {
   // Recent Orders
   let recentOrders: any[] = [];
   try {
-    const { data: recentOrdersData } = await (supabase as any).from('orders').select('*').order('created_at', { ascending: false }).limit(3);
-    recentOrders = (recentOrdersData || []).map((o: any) => ({
-      id: o.order_no,
-      customer: o.customer_name || '-',
-      products: o.products,
-      amount: `₹${Number(o.amount).toLocaleString()}`,
-      status: o.status,
-      statusColor: o.status === 'Processing' ? 'text-orange-700 bg-orange-50' : o.status === 'Dispatched' ? 'text-blue-700 bg-blue-50' : 'text-emerald-700 bg-emerald-50'
-    }));
+    const { data: commerceOrders } = await (supabase as any).from('commerce_orders').select('*').order('created_at', { ascending: false }).limit(3);
+    if (commerceOrders?.length) {
+      const orderIds = commerceOrders.map((order: any) => order.id);
+      const { data: itemRows } = await (supabase as any).from('commerce_order_items').select('order_id, product_name_snapshot, quantity').in('order_id', orderIds);
+      const statusColor = (status: string) => status === 'delivered' ? 'text-emerald-700 bg-emerald-50' : status === 'shipped' ? 'text-blue-700 bg-blue-50' : status === 'cancelled' || status === 'refunded' ? 'text-rose-700 bg-rose-50' : 'text-orange-700 bg-orange-50';
+      recentOrders = commerceOrders.map((order: any) => ({
+        id: order.order_number,
+        customer: order.customer_name || '-',
+        products: (itemRows || []).filter((item: any) => item.order_id === order.id).map((item: any) => `${item.product_name_snapshot} (${item.quantity})`).join(', ') || 'Order details',
+        amount: `₹${Number(order.total_amount_inr || 0).toLocaleString('en-IN')}`,
+        status: titleCase(order.status || 'pending'),
+        statusColor: statusColor(order.status || 'pending'),
+      }));
+    } else {
+      const { data: legacyOrders } = await (supabase as any).from('orders').select('*').order('created_at', { ascending: false }).limit(3);
+      recentOrders = (legacyOrders || []).map((order: any) => ({
+        id: order.order_no || order.order_number,
+        customer: order.customer_name || '-',
+        products: order.products || 'Order details',
+        amount: `₹${Number(order.amount || order.total_amount_inr || 0).toLocaleString('en-IN')}`,
+        status: order.status || 'Pending',
+        statusColor: order.status === 'Processing' ? 'text-orange-700 bg-orange-50' : order.status === 'Dispatched' ? 'text-blue-700 bg-blue-50' : 'text-emerald-700 bg-emerald-50',
+      }));
+    }
   } catch(e) {}
 
   // Google Integrations Status (Real counts across all registered businesses)
-  let googleIntegrationStatus = { connected: 0, disconnected: 0, reconnect: 0, pending: 0, failed: 0, total: 1 };
+  let googleIntegrationStatus = { connected: 0, disconnected: 0, reconnect: 0, pending: 0, failed: 0, total: 0 };
   try {
     const { data: giData } = await (supabase as any).from('google_integrations').select('status, business_id');
     const { data: bList } = await (supabase as any).from('businesses').select('id, google_place_id');
-    const totalBiz = bList?.length || 1;
+    const totalBiz = bList?.length || 0;
     const giMap = new Map((giData || []).map((g: any) => [g.business_id, g.status]));
 
     let connected = 0;

@@ -9,6 +9,8 @@ export type OverlayType = 'dark' | 'light' | 'gradient' | 'blur' | 'ambient';
 export type FontStyle = 'elegant' | 'modern' | 'minimal' | 'bold';
 export type CategoryConfidence = 'high' | 'medium' | 'low';
 
+import { familyLabels, resolveFamily, universalTopics } from './universalCategories';
+
 export interface CategoryOverlayConfig {
   type: OverlayType;
   opacity: number;
@@ -1302,7 +1304,26 @@ export const CATEGORY_REVIEW_TOPICS: Record<string, string[]> = {
   other: ['Service Quality', 'Staff Professionalism', 'Communication', 'Timely Delivery', 'Pricing & Value', 'Overall Experience'],
 };
 
+/** True when the text is exactly a built-in category's id or name. */
+export function isBuiltInCategoryName(rawCategory?: string): boolean {
+  const clean = (rawCategory || '').toLowerCase().trim();
+  if (!clean) return false;
+  if (BUSINESS_CATEGORIES[clean]) return true;
+  return Object.values(BUSINESS_CATEGORIES).some((c) => c.name.toLowerCase() === clean);
+}
+
+/**
+ * Business types outside the built-in list (e.g. Home decor) use the
+ * universal families, so every business gets relevant topics and reviews.
+ */
+export function usesUniversalCategory(rawCategory?: string): boolean {
+  const raw = (rawCategory || '').trim();
+  if (!raw || isBuiltInCategoryName(raw)) return false;
+  return Boolean(resolveFamily(raw)) || normalizeBusinessCategory(raw).id === 'other';
+}
+
 export function getReviewTopics(rawCategory?: string): string[] {
+  if (usesUniversalCategory(rawCategory)) return universalTopics(rawCategory);
   const config = normalizeBusinessCategory(rawCategory);
   return CATEGORY_REVIEW_TOPICS[config.id] || CATEGORY_REVIEW_TOPICS.other;
 }
@@ -1603,4 +1624,29 @@ export function getCatalogTerminology(rawCategory?: string) {
     savedButtonLabel: 'Saved',
     publicPageHeading: isFood ? 'Menu' : 'Catalogue',
   };
+}
+
+/** Suggestions for a type-anything "type of business" field: built-in names and every universal family. */
+export function businessTypeSuggestions(): string[] {
+  const names = Object.values(BUSINESS_CATEGORIES).map((c) => c.name);
+  return Array.from(new Set([...names, ...familyLabels()])).sort((a, b) => a.localeCompare(b));
+}
+
+/** A likely business type for some text (e.g. a business name), or '' if unsure. */
+export function suggestBusinessType(text?: string): string {
+  const raw = (text || '').trim();
+  if (!raw) return '';
+  const family = resolveFamily(raw);
+  if (family) return family.label;
+  const config = normalizeBusinessCategory(raw);
+  return config.id === 'other' ? '' : config.name;
+}
+
+/** The label to store for a typed business type, and the built-in look it uses. */
+export function resolveBusinessType(text?: string): { label: string; visual: BusinessCategoryConfig } {
+  const raw = (text || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const lower = raw.toLowerCase();
+  const builtIn = BUSINESS_CATEGORIES[lower] || Object.values(BUSINESS_CATEGORIES).find((c) => c.name.toLowerCase() === lower);
+  if (builtIn) return { label: builtIn.name, visual: builtIn };
+  return { label: raw || BUSINESS_CATEGORIES.other.name, visual: raw ? normalizeBusinessCategory(raw) : BUSINESS_CATEGORIES.other };
 }

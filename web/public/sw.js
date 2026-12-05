@@ -1,5 +1,5 @@
 // Pixora Funnel PWA Service Worker
-const CACHE_NAME = 'pixora-pwa-v1';
+const CACHE_NAME = 'pixora-pwa-v2'; // v2: new Pixora Funnel logo (Dec 2026)
 
 const STATIC_ASSETS = [
   '/',

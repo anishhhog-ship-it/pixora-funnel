@@ -1,14 +1,14 @@
 import { ReactNode } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { AlertCircle, ArrowRight, CheckCircle2, RefreshCw, Star } from 'lucide-react-native';
 import { colors, radii, shadow } from '@/theme';
 
+const LOGO_MARK = require('../../assets/logo-mark.png');
+
+/** Pixora Funnel app mark (the brand logo). */
 export function LogoMark({ small = false }: { small?: boolean }) {
-  return (
-    <View style={[styles.logoMark, small && styles.logoMarkSmall]}>
-      <Text style={[styles.logoText, small && styles.logoTextSmall]}>P</Text>
-    </View>
-  );
+  const size = small ? 28 : 34;
+  return <Image source={LOGO_MARK} style={{ width: size, height: size }} accessibilityIgnoresInvertColors accessible={false} />;
 }
 
 export function Screen({ children, scroll = true, contentContainerStyle }: { children: ReactNode; scroll?: boolean; contentContainerStyle?: object }) {
@@ -85,45 +85,41 @@ export function ArrowLink({ label, onPress }: { label: string; onPress: () => vo
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   screenContent: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 36 },
-  logoMark: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
-  logoMarkSmall: { width: 28, height: 28, borderRadius: 8 },
-  logoText: { color: '#fff', fontSize: 23, fontWeight: '900', fontStyle: 'italic' },
-  logoTextSmall: { fontSize: 18 },
   pageHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 20 },
   headerText: { flex: 1, paddingRight: 12 },
-  pageTitle: { color: colors.ink, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
+  pageTitle: { color: colors.ink, fontSize: 28, fontWeight: '600', letterSpacing: -0.5 },
   pageSubtitle: { color: colors.body, fontSize: 15, lineHeight: 21, marginTop: 4 },
   card: { backgroundColor: colors.surface, borderRadius: radii.card, padding: 18, borderWidth: 1, borderColor: colors.border, ...shadow },
   blueCard: { backgroundColor: colors.blueSoft, borderColor: '#DCEBFF' },
   mintCard: { backgroundColor: colors.mint, borderColor: '#D4F3E4' },
-  primaryButton: { minHeight: 48, borderRadius: radii.button, backgroundColor: colors.blue, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, paddingHorizontal: 18 },
+  primaryButton: { minHeight: 52, borderRadius: radii.button, backgroundColor: colors.black, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, paddingHorizontal: 18 },
   compactButton: { minHeight: 42, paddingHorizontal: 14 },
   disabledButton: { opacity: 0.55 },
-  primaryButtonText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  primaryButtonText: { color: '#fff', fontSize: 15, fontWeight: '600' },
   secondaryButton: { minHeight: 46, borderRadius: radii.button, backgroundColor: colors.surface, borderWidth: 1, borderColor: '#C6DAFF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
   disabledSecondaryButton: { opacity: 0.55 },
-  secondaryButtonText: { color: colors.blue, fontSize: 14, fontWeight: '800' },
+  secondaryButtonText: { color: colors.blue, fontSize: 14, fontWeight: '600' },
   iconButton: { width: 44, height: 44, borderRadius: 15, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   statusPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 7, backgroundColor: colors.mint },
   bluePill: { backgroundColor: '#E7F0FF' },
   neutralPill: { backgroundColor: '#F0F3F8' },
   dangerPill: { backgroundColor: colors.dangerSoft },
-  statusText: { color: colors.mintText, fontSize: 12, fontWeight: '800' },
+  statusText: { color: colors.mintText, fontSize: 12, fontWeight: '600' },
   blueText: { color: colors.blue },
   neutralText: { color: colors.body },
   dangerText: { color: colors.danger },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  sectionTitle: { color: colors.ink, fontSize: 18, fontWeight: '800' },
-  sectionAction: { color: colors.blue, fontSize: 13, fontWeight: '800' },
+  sectionTitle: { color: colors.ink, fontSize: 18, fontWeight: '600' },
+  sectionAction: { color: colors.blue, fontSize: 13, fontWeight: '600' },
   stars: { flexDirection: 'row', gap: 3 },
   emptyState: { alignItems: 'center', paddingVertical: 28 },
   emptyIcon: { width: 52, height: 52, borderRadius: 18, backgroundColor: colors.bluePale, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   errorIcon: { width: 56, height: 56, borderRadius: 20, backgroundColor: colors.dangerSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  emptyTitle: { color: colors.ink, fontSize: 16, fontWeight: '800', textAlign: 'center' },
+  emptyTitle: { color: colors.ink, fontSize: 16, fontWeight: '600', textAlign: 'center' },
   emptyDescription: { color: colors.body, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 6, maxWidth: 310 },
   emptyAction: { marginTop: 18, width: '100%' },
   centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 },
   centerLabel: { color: colors.body, fontSize: 14, marginTop: 14 },
   arrowLink: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  arrowLinkText: { color: colors.blue, fontSize: 13, fontWeight: '800' },
+  arrowLinkText: { color: colors.blue, fontSize: 13, fontWeight: '600' },
 });

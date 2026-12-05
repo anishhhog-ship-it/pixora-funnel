@@ -49,7 +49,6 @@ import {
   CheckCircle,
   User as UserIcon,
   ShieldAlert,
-  Search,
   MapPin,
   Info
 } from 'lucide-react';
@@ -63,20 +62,23 @@ import {
   GoogleConnectionInfo,
   GoogleBusinessAccount,
   GoogleBusinessLocation,
-  googlePlacesService,
   GoogleBusinessDetails,
   notificationService,
   NotificationItem,
   getAllCategories, 
   normalizeBusinessCategory, 
   isFoodAndDiningBusiness,
-  BUSINESS_CATEGORIES, 
+  BUSINESS_CATEGORIES,
+  businessTypeSuggestions,
+  resolveBusinessType,
+  getReviewTopics, 
   DEFAULT_FUNNEL_BACKGROUND,
   BusinessCategoryConfig,
   OverlayType,
   FontStyle
 } from '@/services';
 import { Business, User } from '@/types';
+import { lookUpMapsLink, type MapsListing } from '@/lib/mapsLinkClient';
 import { PortalErrorState, PortalLoadingState } from '@/components/client-portal/PortalUI';
 
 function InstagramIcon({ className = "w-4 h-4 text-pink-500" }: { className?: string }) {
@@ -149,7 +151,8 @@ export default function SettingsPage() {
     window.addEventListener('pixora:dashboard_activated', handleActivated);
     return () => window.removeEventListener('pixora:dashboard_activated', handleActivated);
   }, []);
-  const [activeTab, setActiveTab] = useState(0);
+  // ?tab=account opens Account (used after an owner confirms the email for a no-login preview).
+  const [activeTab, setActiveTab] = useState(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'account' ? 4 : 0));
   const [activeBiz, setActiveBiz] = useState<Business | null>(null);
   const [notifs, setNotifs] = useState(NOTIFS.map(n => n.checked));
   const [businessName, setBusinessName] = useState('');
@@ -169,18 +172,15 @@ export default function SettingsPage() {
   const [showGoogleLinkModal, setShowGoogleLinkModal] = useState(false);
   const [googleInputUrl, setGoogleInputUrl] = useState('');
   const [googleMapsInputUrl, setGoogleMapsInputUrl] = useState('');
-  const [googleSearchQuery, setGoogleSearchQuery] = useState('');
-  const [isSearchingGoogle, setIsSearchingGoogle] = useState(false);
-  const [googleCandidates, setGoogleCandidates] = useState<GoogleBusinessDetails[]>([]);
-  const [selectedCandidate, setSelectedCandidate] = useState<GoogleBusinessDetails | null>(null);
-  const [googleLiveActive, setGoogleLiveActive] = useState<boolean | null>(null);
-  const [googleConsoleNotice, setGoogleConsoleNotice] = useState<string | null>(null);
+  // Free lookup: the owner pastes their Google Maps share link (no paid Places API).
+  const [mapsLinkInput, setMapsLinkInput] = useState('');
+  const [isReadingMapsLink, setIsReadingMapsLink] = useState(false);
+  const [mapsListing, setMapsListing] = useState<MapsListing | null>(null);
   const [googleActiveMode, setGoogleActiveMode] = useState<'search' | 'accounts' | 'direct_link'>('search');
   const [googleAccountsList, setGoogleAccountsList] = useState<GoogleBusinessAccount[]>([]);
   const [googleIntegrationStatus, setGoogleIntegrationStatus] = useState<'connected' | 'access_pending' | 'requires_auth' | null>(null);
   const [googleApiWarning, setGoogleApiWarning] = useState<string | null>(null);
   const [googleOAuthStatusBanner, setGoogleOAuthStatusBanner] = useState<{ type: 'success' | 'warning' | 'info'; message: string } | null>(null);
-  const [showGoogleOAuthBetaModal, setShowGoogleOAuthBetaModal] = useState(false);
   const [isLoadingAccounts, setIsLoadingAccounts] = useState(false);
   const [isSavingGoogleLink, setIsSavingGoogleLink] = useState(false);
   const [googleLinkError, setGoogleLinkError] = useState<string | null>(null);
@@ -246,10 +246,13 @@ export default function SettingsPage() {
   // =========================================================================
   const allCategories = getAllCategories();
   const [selectedCategoryId, setSelectedCategoryId] = useState('restaurant');
+  // What the owner calls their business (any text); it sets the review topics.
+  const [businessType, setBusinessType] = useState('');
+  const typeSuggestions = businessTypeSuggestions();
   const [customCoverImage, setCustomCoverImage] = useState<string | undefined>(undefined);
   const [selectedImageOption, setSelectedImageOption] = useState<string | null>(null);
-  const [primaryColor, setPrimaryColor] = useState('#0B3D2E');
-  const [secondaryColor, setSecondaryColor] = useState('#D4AF37');
+  const [primaryColor, setPrimaryColor] = useState('#006B38');
+  const [secondaryColor, setSecondaryColor] = useState('#8FCB3A');
   const [fontStyle, setFontStyle] = useState<FontStyle>('elegant');
   const [overlayType, setOverlayType] = useState<OverlayType>('dark');
   const [overlayOpacity, setOverlayOpacity] = useState(0.65);
@@ -333,6 +336,7 @@ export default function SettingsPage() {
         // Load visual appearance defaults
         const catConfig = normalizeBusinessCategory(biz.category);
         setSelectedCategoryId(catConfig.id);
+        setBusinessType(biz.category || '');
         setCustomCoverImage(biz.customCoverImage);
         setPrimaryColor(biz.theme?.primaryColor || catConfig.defaultPrimaryColor);
         setSecondaryColor(biz.theme?.secondaryColor || catConfig.defaultSecondaryColor);
@@ -361,24 +365,16 @@ export default function SettingsPage() {
       const googleMsg = params.get('google_message');
       const googleEmail = params.get('google_email');
 
-      if (googleStatus === 'beta_feature') {
-        setShowGoogleOAuthBetaModal(true);
-        setGoogleOAuthStatusBanner({
-          type: 'info',
-          message: googleMsg || 'Thank you, but we are working on this feature! We will launch it soon — this is a beta version of the client dashboard.',
-        });
-      } else if (googleStatus === 'connected') {
+      if (googleStatus === 'connected') {
         setGoogleOAuthStatusBanner({
           type: 'success',
           message: `Google Business Profile successfully connected${googleEmail ? ` (${googleEmail})` : ''}!`,
         });
-        handleLoadGoogleAccounts();
       } else if (googleStatus === 'access_pending') {
         setGoogleOAuthStatusBanner({
           type: 'warning',
           message: googleMsg || 'Google OAuth authorized! Google Business Profile API access approval is currently pending. Location routing is active via direct Place link.',
         });
-        handleLoadGoogleAccounts();
       } else if (googleStatus === 'credentials_missing') {
         setGoogleOAuthStatusBanner({
           type: 'warning',
@@ -404,7 +400,7 @@ export default function SettingsPage() {
 
   const isRestaurant = activeBiz?.category?.toLowerCase().includes('restaurant') || activeBiz?.category?.toLowerCase().includes('cafe') || false;
   const profileLabel = isRestaurant ? 'Restaurant Profile' : 'Business Profile';
-  const TABS = [profileLabel, 'Integrations', 'Notifications', 'Business Hours', 'Account', 'Billing'];
+  const TABS = [profileLabel, 'Integrations', 'Notifications', 'Business Hours', 'Account', 'Billing', 'Funnel Appearance'];
   const isLocallyActiveSettings = typeof window !== 'undefined' && activeBiz && (
     localStorage.getItem(`pixora_plan_active_${activeBiz.id}`) === 'true' ||
     localStorage.getItem(`pixora_plan_active_${activeBiz.businessId}`) === 'true' ||
@@ -493,7 +489,7 @@ export default function SettingsPage() {
     const activeBg = customCoverImage || selectedImageOption || currentCat.backgroundImage;
 
     const updated = await businessService.updateBusinessAppearance(activeBiz.slug, {
-      category: currentCat.name,
+      category: businessType.trim() ? resolveBusinessType(businessType).label : currentCat.name,
       customCoverImage,
       coverImage: activeBg,
       primaryColor,
@@ -552,22 +548,25 @@ export default function SettingsPage() {
     const existing = activeBiz?.googleReviewUrl || '';
     setGoogleInputUrl(existing);
     setGoogleMapsInputUrl(activeBiz?.googleMapsUrl || '');
-    const initialQuery = businessName || activeBiz?.name || existing || '';
-    setGoogleSearchQuery(initialQuery);
+    setMapsLinkInput('');
+    setMapsListing(null);
     setGoogleLinkError(null);
     setGoogleLinkSuccess(null);
-    setGoogleCandidates([]);
-    setSelectedCandidate(null);
-    setGoogleConsoleNotice(null);
-    setGoogleActiveMode('direct_link'); // Automated Location Fetcher is turned off for beta; default to manual link
+    setGoogleActiveMode('search');
     setShowGoogleLinkModal(true);
   };
 
   const handleConnectGoogleOAuth = () => {
-    setShowGoogleOAuthBetaModal(true);
-    setGoogleOAuthStatusBanner({
-      type: 'info',
-      message: 'Thank you, but we are working on this feature! We will launch it soon — this is a beta version of the client dashboard.',
+    const bizId = activeBiz?.businessId || activeBiz?.id;
+    if (!bizId) {
+      setGoogleOAuthStatusBanner({ type: 'warning', message: 'Save your business profile before connecting Google.' });
+      return;
+    }
+    googleBusinessProfileService.initiateOAuth(bizId, '/dashboard/settings').catch((err: unknown) => {
+      setGoogleOAuthStatusBanner({
+        type: 'warning',
+        message: err instanceof Error ? err.message : 'Could not start Google connection.',
+      });
     });
   };
 
@@ -576,11 +575,7 @@ export default function SettingsPage() {
   // routing remains available through the separate manual-link action.
   const handleConnectGoogleProfile = () => {
     setShowGoogleLinkModal(false);
-    setShowGoogleOAuthBetaModal(true);
-    setGoogleOAuthStatusBanner({
-      type: 'info',
-      message: 'Thank you — we are working on Google Business Profile connection. We will launch it soon in the client dashboard.',
-    });
+    handleConnectGoogleOAuth();
   };
 
   const handleLoadGoogleAccounts = async () => {
@@ -598,46 +593,40 @@ export default function SettingsPage() {
     }
   };
 
-  const handleFetchGoogleLocations = async (queryToSearch?: string) => {
-    const q = (queryToSearch || googleSearchQuery || googleInputUrl || businessName || '').trim();
-    if (!q) {
-      setGoogleLinkError('Please enter a business name, city, or Google Maps link to search.');
+  const handleReadMapsLink = async (text?: string) => {
+    const link = (text ?? mapsLinkInput).trim();
+    if (!link) {
+      setGoogleLinkError('Paste the link you copied from Google Maps.');
       return;
     }
-
-    setIsSearchingGoogle(true);
+    setIsReadingMapsLink(true);
     setGoogleLinkError(null);
-    setGoogleConsoleNotice(null);
-
-    try {
-      const result = await googlePlacesService.searchBusiness(q);
-      const candidates = result.candidates && result.candidates.length > 0
-        ? result.candidates
-        : (result.place ? [result.place] : []);
-
-      setGoogleCandidates(candidates);
-      if (candidates.length > 0) {
-        setSelectedCandidate(candidates[0]);
-      }
-      setGoogleLiveActive(!!result.isGoogleLive);
-
-      if (result.googleApiError) {
-        setGoogleConsoleNotice(
-          result.googleApiError.message ||
-          'Places API (New) requires activation in your Google Cloud Console.'
-        );
-      } else {
-        setGoogleConsoleNotice(null);
-      }
-    } catch (err: any) {
-      setGoogleLinkError(err?.message || 'Failed to search Google Business Profile locations.');
-    } finally {
-      setIsSearchingGoogle(false);
-    }
+    setMapsListing(null);
+    const result = await lookUpMapsLink(link);
+    setIsReadingMapsLink(false);
+    if (result.ok) setMapsListing(result.listing);
+    else setGoogleLinkError(result.error);
   };
 
+  /** Shape a pasted-link listing for handleApplyGoogleProfile. Only real fields; no made-up rating or address. */
+  const listingToDetails = (listing: MapsListing): GoogleBusinessDetails => ({
+    placeId: listing.placeId,
+    name: listing.name,
+    category: activeBiz?.category || '',
+    categorySlug: '',
+    address: '',
+    city: listing.city,
+    rating: 0,
+    reviewCount: 0,
+    menuEnabled: Boolean(activeBiz?.menuEnabled),
+    servicesEnabled: false,
+    productsEnabled: false,
+    googleMapsUri: listing.mapsUrl,
+    reviewUrl: listing.reviewUrl,
+  });
+
   const handleApplyGoogleProfile = async (candidate?: GoogleBusinessDetails) => {
-    const target = candidate || selectedCandidate;
+    const target = candidate || (mapsListing ? listingToDetails(mapsListing) : null);
     if (!target) {
       setGoogleLinkError('Please select a business location first.');
       return;
@@ -931,8 +920,13 @@ export default function SettingsPage() {
   };
 
   const handleRequestPasswordReset = async () => {
-    setPasswordResetSent(true);
-    setTimeout(() => setPasswordResetSent(false), 5000);
+    const result = await authService.requestPasswordReset(email || currentUser?.email || '');
+    if (result.success) {
+      setPasswordResetSent(true);
+      setTimeout(() => setPasswordResetSent(false), 5000);
+    } else {
+      setPasswordUpdateError(result.message);
+    }
   };
 
   const handleUpdatePassword = async (e?: React.FormEvent) => {
@@ -1054,7 +1048,7 @@ export default function SettingsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Settings &amp; Personalization
+            Settings
           </h1>
           <p className="text-xs text-stone-500 mt-1">
             Manage your business profile, integrations, automated notifications, and customer review funnel details.
@@ -1071,7 +1065,7 @@ export default function SettingsPage() {
             onClick={() => setActiveTab(i)}
             className={cn(
               'px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer',
-              activeTab === i ? 'border-[#0B3D2E] text-[#0B3D2E]' : 'border-transparent text-gray-400 hover:text-gray-600'
+              activeTab === i ? 'border-[#006B38] text-[#006B38]' : 'border-transparent text-gray-400 hover:text-gray-600'
             )}
           >
             {tab}
@@ -1080,7 +1074,7 @@ export default function SettingsPage() {
       </div>
 
       {/* TAB 4: FUNNEL APPEARANCE & CATEGORY VISUAL THEME STUDIO */}
-      {activeTab === 99 && (
+      {activeTab === 6 && (
         <div className="grid grid-cols-12 gap-8 items-start animate-fade-in">
           
           {/* LEFT 7 COLS: VISUAL CONFIGURATION STUDIO */}
@@ -1123,8 +1117,27 @@ export default function SettingsPage() {
 
               {/* Category Selector Dropdown */}
               <div className="space-y-2">
-                <label className="block text-xs font-semibold text-stone-700">
-                  Select Business Category (25 Curated Themes Available)
+                <label className="block text-xs font-semibold text-stone-700" htmlFor="biz-type">
+                  Type of business
+                </label>
+                <input
+                  id="biz-type"
+                  list="biz-type-list"
+                  value={businessType}
+                  maxLength={60}
+                  placeholder="e.g. Home decor store"
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setBusinessType(value);
+                    const theme = normalizeBusinessCategory(value);
+                    if (value.trim().length > 2 && BUSINESS_CATEGORIES[theme.id]) handleCategoryChange(theme.id);
+                  }}
+                  className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-sm text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-emerald-700/20 focus:border-emerald-800"
+                />
+                <datalist id="biz-type-list">{typeSuggestions.map((t) => <option key={t} value={t} />)}</datalist>
+                <p className="text-[11px] text-stone-500">Type anything. It sets the review topics customers can tap: {getReviewTopics(businessType || activeCategoryConfig.name).slice(0, 4).join(', ')}.</p>
+                <label className="block pt-2 text-xs font-semibold text-stone-700">
+                  Look &amp; feel theme
                 </label>
                 <select
                   value={selectedCategoryId}
@@ -1586,8 +1599,8 @@ export default function SettingsPage() {
                       </div>
 
                       <h3 
-                        className="text-2xl font-bold tracking-tight text-[#F7F2E7] leading-tight"
-                        style={{ fontFamily: fontStyle === 'elegant' ? "'Playfair Display', Georgia, serif" : 'sans-serif' }}
+                        className="text-2xl font-bold tracking-tight text-[#F7F8F5] leading-tight"
+                        style={{ fontFamily: fontStyle === 'elegant' ? 'var(--font-sans)' : 'sans-serif' }}
                       >
                         {businessName}
                       </h3>
@@ -1607,8 +1620,8 @@ export default function SettingsPage() {
                     {/* Headline */}
                     <div className="text-center mb-4 text-white">
                       <h4 
-                        className="text-xl font-bold text-[#FAF5EB] leading-tight"
-                        style={{ fontFamily: fontStyle === 'elegant' ? "'Playfair Display', Georgia, serif" : 'sans-serif' }}
+                        className="text-xl font-bold text-[#F7F8F5] leading-tight"
+                        style={{ fontFamily: fontStyle === 'elegant' ? 'var(--font-sans)' : 'sans-serif' }}
                       >
                         {headline}
                       </h4>
@@ -1641,7 +1654,7 @@ export default function SettingsPage() {
                             className="cursor-pointer transition-transform hover:scale-115"
                           >
                             <Star 
-                              className={`w-6 h-6 ${star <= previewRating ? 'fill-[#F4B400] text-[#F4B400]' : 'text-[#E5A812] stroke-[#E5A812] fill-transparent'}`} 
+                              className={`w-6 h-6 ${star <= previewRating ? 'fill-[#F4B400] text-[#F4B400]' : 'text-[#8FCB3A] stroke-[#8FCB3A] fill-transparent'}`} 
                               strokeWidth={1.75}
                             />
                           </button>
@@ -1682,7 +1695,7 @@ export default function SettingsPage() {
                     </div>
 
                     {/* Happy Customers Banner */}
-                    <div className="w-full bg-[#EAF2EC]/95 backdrop-blur-md rounded-[20px] p-2.5 flex items-center justify-between shadow-md border border-[#D1E0D9]/80 mb-2">
+                    <div className="w-full bg-[#F4FEE7]/95 backdrop-blur-md rounded-[20px] p-2.5 flex items-center justify-between shadow-md border border-[#DBEFD2]/80 mb-2">
                       <div className="flex -space-x-2 shrink-0">
                         <img src="https://i.pravatar.cc/100?u=priya" alt="Customer" className="w-7 h-7 rounded-full border border-white object-cover" />
                         <img src="https://i.pravatar.cc/100?u=rohit" alt="Customer" className="w-7 h-7 rounded-full border border-white object-cover" />
@@ -1692,8 +1705,8 @@ export default function SettingsPage() {
                         <p className="font-bold text-[10px] text-gray-900 leading-tight">Join our happy customers</p>
                         <p className="text-[9px] text-gray-600 truncate">Your review helps others choose with confidence.</p>
                       </div>
-                      <div className="w-6 h-6 rounded-full bg-[#D7E8DE] flex items-center justify-center shrink-0 ml-1">
-                        <TrendingUp className="w-3 h-3 text-[#0B3D2E]" />
+                      <div className="w-6 h-6 rounded-full bg-[#DBEFD2] flex items-center justify-center shrink-0 ml-1">
+                        <TrendingUp className="w-3 h-3 text-[#006B38]" />
                       </div>
                     </div>
 
@@ -1719,28 +1732,28 @@ export default function SettingsPage() {
           {/* Left: Main Form */}
           <div className="col-span-12 lg:col-span-8 space-y-5">
             {/* Restaurant Info */}
-            <div className="bg-white rounded-2xl shadow-xs border border-gray-100 p-6">
-              <div className="flex justify-between items-start mb-5">
-                <div>
-                  <h3 className="font-bold text-gray-900 text-base">{isRestaurant ? 'Restaurant Information' : 'Business Information'}</h3>
+            <div className="bg-white rounded-[20px] border border-[#E6EBE5] p-5 sm:p-6">
+              <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-gray-900 text-[17px]">{isRestaurant ? 'Restaurant information' : 'Business information'}</h3>
                   <p className="text-xs text-gray-400 mt-0.5">Update your basic location details. This information will be visible to your customers.</p>
                 </div>
-                <div className="flex items-center gap-2.5 shrink-0">
+                <div className="flex flex-wrap items-center gap-2.5 sm:shrink-0">
                   <button
                     type="button"
                     onClick={handleOpenGoogleLinkModal}
-                    className="flex items-center gap-2 bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-900 text-xs font-bold px-3.5 py-2.5 rounded-xl cursor-pointer transition shadow-2xs"
-                    title="Google Business Profile & Location Fetcher (Turned off for beta · Launching with Auto Reply in 14 Days)"
+                    className="flex items-center gap-2 bg-white hover:bg-[#F4FEE7] border border-[#DFE3DF] text-[#1D2420] text-xs font-semibold px-3.5 py-2.5 rounded-xl cursor-pointer transition"
+                     title="Connect Google Business Profile or add a review link"
                   >
-                    <Lock className="w-3.5 h-3.5 text-purple-700" />
-                    <span>Location Fetcher (In 14 Days)</span>
+                    <Lock className="w-3.5 h-3.5 text-[#008044]" />
+                     <span>Google listing</span>
                   </button>
                   <button 
                     onClick={handleSaveChanges}
                     className="flex items-center gap-2 text-white text-xs sm:text-sm font-semibold px-4 sm:px-5 py-2.5 rounded-xl cursor-pointer shadow-xs hover:opacity-95 transition" 
-                    style={{ background: '#0B3D2E' }}
+                    style={{ background: '#000' }}
                   >
-                    <Save className="w-4 h-4" /> Save Changes
+                    <Save className="w-4 h-4" /> Save changes
                   </button>
                 </div>
               </div>
@@ -1754,14 +1767,14 @@ export default function SettingsPage() {
                 {/* Logo Upload */}
                 <div className="col-span-4">
                   <p className="text-xs font-semibold text-gray-700 mb-2">Business Logo</p>
-                  <div className="relative w-full aspect-square max-w-[160px] rounded-2xl overflow-hidden border-2 border-gray-200 cursor-pointer group" style={{ background: '#0B3D2E' }}>
+                  <div className="relative w-full aspect-square max-w-[160px] rounded-2xl overflow-hidden border-2 border-gray-200 cursor-pointer group" style={{ background: '#006B38' }}>
                     <div className="w-full h-full flex flex-col items-center justify-center p-4">
                       <svg viewBox="0 0 64 64" width="48" height="48" fill="none">
-                        <path d="M32 8C32 8 18 20 18 34C18 42 24 48 32 48C40 48 46 42 46 34C46 20 32 8 32 8Z" fill="#D4AF37" opacity="0.9"/>
-                        <path d="M32 20C32 20 22 28 22 37C22 42.5 26.5 47 32 47C37.5 47 42 42.5 42 37C42 28 32 20 32 20Z" fill="#0B3D2E"/>
+                        <path d="M32 8C32 8 18 20 18 34C18 42 24 48 32 48C40 48 46 42 46 34C46 20 32 8 32 8Z" fill="#8FCB3A" opacity="0.9"/>
+                        <path d="M32 20C32 20 22 28 22 37C22 42.5 26.5 47 32 47C37.5 47 42 42.5 42 37C42 28 32 20 32 20Z" fill="#006B38"/>
                       </svg>
-                      <p className="text-white font-bold text-xs text-center mt-1" style={{ fontFamily: "'Playfair Display', serif" }}>{businessName}</p>
-                      <p className="text-[#D4AF37] text-[7px] tracking-widest text-center uppercase mt-0.5">{tagline}</p>
+                      <p className="text-white font-bold text-xs text-center mt-1" style={{ fontFamily: 'var(--font-sans)' }}>{businessName}</p>
+                      <p className="text-[#8FCB3A] text-[7px] tracking-widest text-center uppercase mt-0.5">{tagline}</p>
                     </div>
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                       <Upload className="w-6 h-6 text-white" />
@@ -1780,7 +1793,7 @@ export default function SettingsPage() {
                       {isRestaurant ? 'Restaurant Name' : 'Business Name'} <span className="text-red-500">*</span>
                     </label>
                     <input
-                      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#0B3D2E]"
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#006B38]"
                       value={businessName}
                       onChange={e => setBusinessName(e.target.value)}
                     />
@@ -1789,7 +1802,7 @@ export default function SettingsPage() {
                     <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Tagline</label>
                     <div className="relative">
                       <input
-                        className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#0B3D2E]"
+                        className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#006B38]"
                         value={tagline}
                         onChange={e => setTagline(e.target.value)}
                         maxLength={50}
@@ -1803,7 +1816,7 @@ export default function SettingsPage() {
                     </label>
                     <div className="relative">
                       <textarea
-                        className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#0B3D2E] resize-none"
+                        className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#006B38] resize-none"
                         rows={3}
                         value={description}
                         onChange={e => setDescription(e.target.value)}
@@ -1831,21 +1844,21 @@ export default function SettingsPage() {
               <div className="grid grid-cols-3 gap-4 mt-5">
                 <div>
                   <label className="text-xs font-semibold text-gray-700 mb-1.5 flex items-center gap-1">Phone Number <span className="text-red-500">*</span></label>
-                  <input className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#0B3D2E]" value={phone} onChange={e => setPhone(e.target.value)} />
+                  <input className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#006B38]" value={phone} onChange={e => setPhone(e.target.value)} />
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Email Address</label>
-                  <input className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#0B3D2E]" value={email} onChange={e => setEmail(e.target.value)} />
+                  <input className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#006B38]" value={email} onChange={e => setEmail(e.target.value)} />
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-gray-700 mb-1.5 block">Website (Optional)</label>
-                  <input className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#0B3D2E]" value={website} onChange={e => setWebsite(e.target.value)} />
+                  <input className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#006B38]" value={website} onChange={e => setWebsite(e.target.value)} />
                 </div>
               </div>
               <div className="mt-4">
                 <label className="text-xs font-semibold text-gray-700 mb-1.5 flex items-center gap-1">Address <span className="text-red-500">*</span></label>
                 <div className="relative">
-                  <input className="w-full border border-gray-200 rounded-xl px-3 py-2.5 pl-9 text-sm outline-none focus:ring-1 focus:ring-[#0B3D2E]" value={address} onChange={e => setAddress(e.target.value)} />
+                  <input className="w-full border border-gray-200 rounded-xl px-3 py-2.5 pl-9 text-sm outline-none focus:ring-1 focus:ring-[#006B38]" value={address} onChange={e => setAddress(e.target.value)} />
                   <PinIcon />
                 </div>
               </div>
@@ -1900,10 +1913,10 @@ export default function SettingsPage() {
                   <div className="flex items-center gap-2">
                     <h3 className="font-semibold text-gray-900 text-sm">Google Business Integration</h3>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200">
-                      Beta · In 14 Days
+                       Manual + OAuth
                     </span>
                   </div>
-                  <p className="text-[11px] text-gray-400 mt-0.5">Automated fetcher launches with AI Auto Reply</p>
+                     <p className="text-[11px] text-gray-400 mt-0.5">Connect with Google OAuth or use a direct review link.</p>
                 </div>
                 <GoogleIcon />
               </div>
@@ -1964,11 +1977,11 @@ export default function SettingsPage() {
                       <span className="text-xs font-bold text-slate-800">Not Connected</span>
                     </div>
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-100 font-semibold text-purple-800">
-                      Beta
+                       Ready
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 leading-relaxed">
-                    Automated Google Business Profile &amp; Location Fetcher is turned off for now and will launch with the AI Auto Reply feature in 14 days. You can enter your Google Review URL manually below.
+                     Connect your Google Business Profile with OAuth, search a location, or enter a direct Google review URL manually.
                   </p>
                   <button
                     type="button"
@@ -1999,7 +2012,7 @@ export default function SettingsPage() {
                 {NOTIFS.map((n, i) => (
                   <div key={i} className="flex items-start gap-3">
                     <div
-                      className={cn('w-4 h-4 rounded shrink-0 mt-0.5 flex items-center justify-center cursor-pointer border-2 transition-colors', notifs[i] ? 'bg-[#0B3D2E] border-[#0B3D2E]' : 'border-gray-300 bg-white')}
+                      className={cn('w-4 h-4 rounded shrink-0 mt-0.5 flex items-center justify-center cursor-pointer border-2 transition-colors', notifs[i] ? 'bg-[#006B38] border-[#006B38]' : 'border-gray-300 bg-white')}
                       onClick={() => setNotifs(prev => prev.map((v, j) => j === i ? !v : v))}
                     >
                       {notifs[i] && <svg viewBox="0 0 10 10" className="w-3 h-3"><polyline points="1 5 4 8 9 2" stroke="white" strokeWidth="1.5" fill="none" strokeLinecap="round" /></svg>}
@@ -2023,7 +2036,7 @@ export default function SettingsPage() {
                 <button 
                   type="button"
                   onClick={() => setActiveTab(3)}
-                  className="text-xs text-[#0B3D2E] font-semibold border border-[#0B3D2E]/30 px-3 py-1 rounded-lg hover:bg-green-50 flex items-center gap-1 cursor-pointer"
+                  className="text-xs text-[#006B38] font-semibold border border-[#006B38]/30 px-3 py-1 rounded-lg hover:bg-green-50 flex items-center gap-1 cursor-pointer"
                 >
                   <ClockIcon /> Edit Hours
                 </button>
@@ -2035,7 +2048,7 @@ export default function SettingsPage() {
                       onClick={() => handleToggleDay(i)}
                       className={cn(
                         "w-8 h-4 rounded-full relative cursor-pointer shrink-0 transition-colors",
-                        day.isOpen ? "bg-[#0B3D2E]" : "bg-stone-300"
+                        day.isOpen ? "bg-[#006B38]" : "bg-stone-300"
                       )}
                     >
                       <div className={cn(
@@ -2078,7 +2091,7 @@ export default function SettingsPage() {
                     {googleInfo.status === 'connected' ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                        Connected
+                    Ready
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
@@ -2474,7 +2487,7 @@ export default function SettingsPage() {
                 Notification Channels &amp; Review Alerts
               </h2>
               <p className="text-xs text-stone-500 mt-1 max-w-2xl">
-                Configure instant alerts for customer ratings, negative review interception, QR standee scans, and weekly performance digests.
+                Configure instant alerts for customer ratings, private notes, QR standee scans, and weekly performance digests.
               </p>
             </div>
 
@@ -2654,7 +2667,7 @@ export default function SettingsPage() {
                 {
                   id: 'negativeAlerts',
                   title: 'Low-Rating Alerts (1-3 Stars)',
-                  desc: 'Immediate WhatsApp & Email ping when an unhappy customer submits private feedback in the funnel, saving your Google Maps rating before public posting.',
+                  desc: 'Immediate WhatsApp & Email ping when an unhappy customer submits private feedback in the funnel.',
                   tag: 'Critical Escalation',
                   tagColor: 'bg-rose-50 text-rose-800 border-rose-200',
                   checked: notifPreferences.negativeAlerts,
@@ -3288,13 +3301,15 @@ export default function SettingsPage() {
                       ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
                       : "bg-amber-100 text-amber-800 border-amber-300"
                   )}>
-                     {activeBiz?.planStatus === 'active' ? 'Active · Lifetime Full License' : '1-Day Free Evaluation Trial'}
+                     {activeBiz?.planStatus === 'active' ? 'Active · Lifetime Full License' : activeBiz?.planStatus === 'draft' ? 'Free preview · not live yet' : '1-Day Free Evaluation Trial'}
                   </span>
                 </div>
                 <h3 className="text-lg font-bold">
                   {activeBiz?.planStatus === 'active'
                     ? 'All Systems Fully Activated & Unlimited'
-                    : 'Trial Mode · Activation Required for Permanent Access'}
+                    : activeBiz?.planStatus === 'draft'
+                      ? 'Pay once to go live'
+                      : 'Trial Mode · Activation Required for Permanent Access'}
                 </h3>
                 <p className={cn(
                   "text-xs leading-relaxed max-w-xl",
@@ -3302,7 +3317,9 @@ export default function SettingsPage() {
                 )}>
                   {activeBiz?.planStatus === 'active'
                     ? 'Your account has full commercial access to automated review routing, AI auto-reply, digital menu scans, and priority support.'
-                     : 'Your trial gives a live demonstration of the customer funnel. Enter your admin-issued license key below to activate lifetime access.'}
+                     : activeBiz?.planStatus === 'draft'
+                       ? 'Your page and QR are ready. Customers see a “not live yet” message until you pay once. Your link and QR stay the same.'
+                       : 'Your trial gives a live demonstration of the customer funnel. Enter your admin-issued license key below to activate lifetime access.'}
                 </p>
               </div>
 
@@ -3592,7 +3609,7 @@ export default function SettingsPage() {
                 <div>
                   <p className="font-bold text-slate-900">Platform Provisioning &amp; Funnel Setup</p>
                   <p className="text-[10px] text-stone-500">
-                    Created {new Date(activeBiz?.createdAt || Date.now()).toLocaleDateString()} · Included
+                    Created {activeBiz?.createdAt ? new Date(activeBiz.createdAt).toLocaleDateString() : '—'} · Included
                   </p>
                 </div>
                 <button
@@ -3610,7 +3627,7 @@ export default function SettingsPage() {
                   <div>
                      <p className="font-bold text-slate-900">Lifetime Commercial Software License</p>
                     <p className="text-[10px] text-stone-500">
-                      Valid through {new Date(activeBiz.trialExpiresAt || Date.now()).toLocaleDateString()} · Active
+                      Valid through {activeBiz.trialExpiresAt ? new Date(activeBiz.trialExpiresAt).toLocaleDateString() : '—'} · Active
                     </p>
                   </div>
                   <button
@@ -3647,25 +3664,22 @@ export default function SettingsPage() {
               </div>
               <div className="flex items-center justify-center gap-2 mb-1">
                 <h3 className="text-xl font-bold text-slate-900 tracking-tight">
-                  Google Business Profile &amp; Location Fetcher
+                  Connect your Google listing
                 </h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-purple-600 text-white tracking-wide">
-                  Beta
-                </span>
               </div>
               <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto leading-relaxed">
-                Automated Google Business Profile &amp; Location Fetcher is turned off for now and will launch with the AI Auto Reply feature in 14 days.
+                 Paste your Google Maps link, use a direct review link, or connect a Google account.
               </p>
 
               {/* Status Indicator Banner */}
               <div className="mt-3 p-3 bg-purple-50/80 rounded-2xl border border-purple-200 text-left max-w-lg mx-auto flex items-start gap-2.5">
-                <Lock className="w-4 h-4 text-purple-700 shrink-0 mt-0.5" />
+                     <Globe className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
                   <p className="text-xs font-bold text-purple-950">
-                    Feature Turned Off for Now · Launching with Auto Reply (14 Days)
+                     Choose a connection method
                   </p>
                   <p className="text-[11px] text-purple-900/90 leading-relaxed">
-                    Automated location fetching &amp; Google API sync will be launched together with the <strong>AI Auto Reply feature in 14 days</strong>. In this beta version, please use the <strong>Manual Link</strong> tab to enter your Google Review URL.
+                     The Google Maps link is the quickest: open your business in Google Maps, tap Share, copy the link and paste it here.
                   </p>
                 </div>
               </div>
@@ -3673,6 +3687,19 @@ export default function SettingsPage() {
 
             {/* Tabs for Mode Selection */}
             <div className="flex border-b border-slate-200 mb-4 shrink-0">
+              <button
+                type="button"
+                onClick={() => setGoogleActiveMode('search')}
+                className={cn(
+                  'flex-1 pb-2.5 text-xs font-bold transition border-b-2 cursor-pointer flex items-center justify-center gap-1.5',
+                  googleActiveMode === 'search'
+                    ? 'border-purple-700 text-purple-950'
+                    : 'border-transparent text-slate-400 hover:text-slate-600'
+                )}
+              >
+                 <MapPin className="w-3.5 h-3.5" />
+                 <span>Google Maps link</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setGoogleActiveMode('direct_link')}
@@ -3684,20 +3711,7 @@ export default function SettingsPage() {
                 )}
               >
                 <Link2 className="w-3.5 h-3.5" />
-                <span>Manual Link (Active)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setGoogleActiveMode('search')}
-                className={cn(
-                  'flex-1 pb-2.5 text-xs font-bold transition border-b-2 cursor-pointer flex items-center justify-center gap-1.5',
-                  googleActiveMode === 'search'
-                    ? 'border-purple-700 text-purple-950'
-                    : 'border-transparent text-slate-400 hover:text-slate-600'
-                )}
-              >
-                <Lock className="w-3.5 h-3.5 text-purple-600" />
-                <span>Location Fetcher (Locked)</span>
+                 <span>Review link</span>
               </button>
               <button
                 type="button"
@@ -3709,67 +3723,88 @@ export default function SettingsPage() {
                     : 'border-transparent text-slate-400 hover:text-slate-600'
                 )}
               >
-                <Lock className="w-3.5 h-3.5 text-purple-600" />
-                <span>Accounts (Locked)</span>
+                 <Store className="w-3.5 h-3.5 text-blue-600" />
+                 <span>Google Accounts</span>
               </button>
             </div>
 
             {/* Modal Body (Scrollable) */}
             <div className="overflow-y-auto flex-1 pr-1 space-y-4">
               {googleActiveMode === 'search' ? (
-                <div className="py-10 px-6 text-center bg-slate-50/80 rounded-2xl border border-slate-200/80 space-y-4">
-                  <div className="w-12 h-12 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center mx-auto shadow-xs">
-                    <Lock className="w-6 h-6 text-purple-600" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold">
-                      <Sparkles className="w-3 h-3 text-purple-600" />
-                      <span>Feature Locked · Beta Version</span>
-                    </div>
-                    <h4 className="text-sm font-bold text-slate-900">Google Location Fetcher is Turned Off</h4>
-                    <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
-                      This automated search &amp; location fetcher is turned off for now. It will launch together with the <strong>AI Auto Reply feature</strong> in 14 days.
-                    </p>
-                    <p className="text-[11px] text-slate-500 max-w-md mx-auto">
-                      In the meantime, you can easily connect your business using the <strong>Manual Link</strong> tab to route your customer reviews.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setGoogleActiveMode('direct_link')}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-950 hover:bg-emerald-900 text-white text-xs font-bold transition shadow-xs cursor-pointer"
-                  >
-                    <Link2 className="w-3.5 h-3.5" />
-                    <span>Switch to Manual Link (Active)</span>
-                  </button>
-                </div>
+                   <form
+                     onSubmit={(event) => {
+                       event.preventDefault();
+                       handleReadMapsLink();
+                     }}
+                     className="space-y-3"
+                   >
+                     <ol className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 text-xs text-slate-700">
+                       <li className="flex items-start gap-2.5">
+                         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-slate-900 text-[10px] font-bold text-white">1</span>
+                         <span>
+                           Open your business on Google Maps.{' '}
+                           <a href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-800 underline underline-offset-2">Open Google Maps</a>
+                         </span>
+                       </li>
+                       <li className="flex items-start gap-2.5">
+                         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-slate-900 text-[10px] font-bold text-white">2</span>
+                         <span>Tap <b>Share</b>, then <b>Copy link</b>.</span>
+                       </li>
+                       <li className="flex items-start gap-2.5">
+                         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-slate-900 text-[10px] font-bold text-white">3</span>
+                         <span>Paste it below.</span>
+                       </li>
+                     </ol>
+                     <label className="block text-xs font-semibold text-slate-700">Your Google Maps link</label>
+                     <div className="flex gap-2">
+                       <input
+                         value={mapsLinkInput}
+                         onChange={(event) => { setMapsLinkInput(event.target.value); setMapsListing(null); if (googleLinkError) setGoogleLinkError(null); }}
+                         onPaste={(event) => {
+                           const pasted = event.clipboardData.getData('text').trim();
+                           if (!pasted) return;
+                           event.preventDefault();
+                           setMapsLinkInput(pasted);
+                           handleReadMapsLink(pasted);
+                         }}
+                         inputMode="url"
+                         autoCapitalize="off"
+                         spellCheck={false}
+                         placeholder="maps.app.goo.gl/…"
+                         className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                       />
+                       <button type="submit" disabled={isReadingMapsLink || !mapsLinkInput.trim()} className="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-black disabled:opacity-50">
+                         {isReadingMapsLink ? 'Checking…' : 'Check link'}
+                       </button>
+                     </div>
+                     {mapsListing && (
+                       <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white"><GoogleIcon /></span>
+                         <span className="min-w-0 flex-1">
+                           <span className="block truncate text-sm font-bold text-slate-900">{mapsListing.name || 'Your business'}</span>
+                           <span className="block text-[11px] font-medium text-emerald-800">{mapsListing.city ? `${mapsListing.city} · ` : ''}Google review link ready</span>
+                         </span>
+                         <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700" />
+                       </div>
+                     )}
+                     <p className="text-[11px] leading-normal text-slate-400">
+                       Not on Google Maps yet?{' '}
+                       <a href="https://business.google.com/create" target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-800 underline underline-offset-2">Add your business on Google</a> for free.
+                     </p>
+                   </form>
               ) : googleActiveMode === 'accounts' ? (
-                <div className="py-10 px-6 text-center bg-slate-50/80 rounded-2xl border border-slate-200/80 space-y-4">
-                  <div className="w-12 h-12 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center mx-auto shadow-xs">
-                    <Lock className="w-6 h-6 text-purple-600" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold">
-                      <Sparkles className="w-3 h-3 text-purple-600" />
-                      <span>Feature Locked · Beta Version</span>
-                    </div>
-                    <h4 className="text-sm font-bold text-slate-900">Google Business Accounts Sync is Turned Off</h4>
-                    <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
-                      Google Account &amp; Location sync via OAuth is turned off for now. This will officially launch alongside the <strong>AI Auto Reply feature</strong> in 14 days.
-                    </p>
-                    <p className="text-[11px] text-slate-500 max-w-md mx-auto">
-                      Use the <strong>Manual Link</strong> tab to input your direct Google Review Link or Place ID.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setGoogleActiveMode('direct_link')}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-950 hover:bg-emerald-900 text-white text-xs font-bold transition shadow-xs cursor-pointer"
-                  >
-                    <Link2 className="w-3.5 h-3.5" />
-                    <span>Switch to Manual Link (Active)</span>
-                  </button>
-                </div>
+                   <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+                     <div className="flex items-center justify-between gap-3">
+                       <div>
+                         <h4 className="text-sm font-bold text-slate-900">Accessible Google accounts</h4>
+                         <p className="mt-1 text-xs text-slate-600">Load accounts and locations from the connected Google OAuth session.</p>
+                       </div>
+                       <button type="button" onClick={handleLoadGoogleAccounts} disabled={isLoadingAccounts} className="shrink-0 rounded-xl bg-blue-700 px-3 py-2 text-xs font-bold text-white hover:bg-blue-800 disabled:opacity-50">
+                         {isLoadingAccounts ? 'Loading…' : 'Load accounts'}
+                       </button>
+                     </div>
+                     {googleAccountsList.length > 0 && <p className="text-xs font-semibold text-emerald-700">{googleAccountsList.length} account(s) loaded in the Integrations panel below.</p>}
+                   </div>
               ) : (
                 /* Mode 2: Manual Direct Review URL */
                 <form onSubmit={handleSaveGoogleLink} className="space-y-4">
@@ -3851,17 +3886,17 @@ export default function SettingsPage() {
                 Close
               </button>
 
-              {googleActiveMode === 'search' && selectedCandidate && (
+              {googleActiveMode === 'search' && mapsListing && (
                 <button
                   type="button"
-                  onClick={() => handleApplyGoogleProfile(selectedCandidate)}
+                  onClick={() => handleApplyGoogleProfile(listingToDetails(mapsListing))}
                   disabled={isSavingGoogleLink}
                   className="py-2.5 px-5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-xs disabled:opacity-50"
                 >
                   {isSavingGoogleLink ? (
                     <span>Applying...</span>
                   ) : (
-                    <span>Apply Selected Location</span>
+                    <span>Use this listing</span>
                   )}
                 </button>
               )}
@@ -3870,98 +3905,6 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* ── Google Business Profile OAuth Beta Modal ── */}
-      {showGoogleOAuthBetaModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-start justify-between gap-3 mb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
-                  <GoogleIcon />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-lg font-bold text-slate-900">Google Business Profile</h3>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-500 text-white tracking-wide">
-                      Beta
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500">Google OAuth 2.0 Integration</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowGoogleOAuthBetaModal(false)}
-                className="p-1 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Main Thank You & Working On It Card */}
-            <div className="p-4 bg-gradient-to-br from-amber-50/80 via-white to-orange-50/50 rounded-2xl border border-amber-200/80 mb-4">
-              <div className="flex items-start gap-2.5">
-                <Sparkles className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                <div className="space-y-1">
-                  <h4 className="text-sm font-bold text-amber-950">
-                    Thank you! We are working on this feature
-                  </h4>
-                  <p className="text-xs text-amber-900/90 leading-relaxed font-medium">
-                    We will launch it soon — this is a beta version of the client dashboard.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Informational Guidance */}
-            <div className="space-y-3 text-xs sm:text-sm text-slate-600 leading-relaxed mb-6">
-              <p>
-                Automated one-click Google OAuth 2.0 sync for Business Profiles is currently in active development for our upcoming launch.
-              </p>
-              <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 space-y-2">
-                <div className="text-xs font-bold text-slate-800">
-                  Ready to use right now in this Beta:
-                </div>
-                <div className="flex items-start gap-2 text-xs text-slate-600">
-                  <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                  <span>
-                    <strong>Instant Google Search:</strong> Search your business name or city to instantly link your live Google Maps location.
-                  </span>
-                </div>
-                <div className="flex items-start gap-2 text-xs text-slate-600">
-                  <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                  <span>
-                    <strong>Direct Review URL / Place ID:</strong> Paste your direct Google Review Link or Place ID to route customer reviews immediately.
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Modal Actions */}
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowGoogleOAuthBetaModal(false);
-                  setShowGoogleLinkModal(true);
-                  setGoogleActiveMode('direct_link');
-                }}
-                className="flex-1 py-3 px-4 rounded-xl bg-emerald-950 hover:bg-emerald-900 text-white font-bold text-xs shadow-md transition-all cursor-pointer text-center flex items-center justify-center gap-1.5"
-              >
-                <Link2 className="w-3.5 h-3.5" />
-                <span>Add Review Link Manually</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowGoogleOAuthBetaModal(false)}
-                className="py-3 px-5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs transition cursor-pointer text-center"
-              >
-                Got it
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
+import { extractAuthToken } from '@/services/salesAuthService';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,11 +18,19 @@ export async function POST(req: NextRequest) {
     }
 
     const supabaseAdmin = getSupabaseAdminClient();
+    const token = extractAuthToken(req);
+    if (!token) {
+      return NextResponse.json({ success: false, error: 'Authorization header required.' }, { status: 401 });
+    }
+    const { data: { user }, error: userError } = await supabaseAdmin.auth.getUser(token);
+    if (userError || !user) {
+      return NextResponse.json({ success: false, error: 'Invalid or expired user session.' }, { status: 401 });
+    }
 
     // 1. Fetch business record
     const { data: business, error: bizError } = await (supabaseAdmin as any)
       .from('businesses')
-      .select('id, name, slug, plan_status')
+      .select('id, name, slug, plan_status, owner_id')
       .eq('id', businessId)
       .maybeSingle();
 
@@ -30,6 +39,23 @@ export async function POST(req: NextRequest) {
         { success: false, error: 'Business not found in database.' },
         { status: 404 }
       );
+    }
+
+    const { data: profile } = await (supabaseAdmin as any).from('profiles').select('id').eq('auth_user_id', user.id).maybeSingle();
+    let hasAccess = business.owner_id === user.id || business.owner_id === profile?.id;
+    if (!hasAccess) {
+      const memberIds = [user.id, profile?.id].filter(Boolean);
+      if (memberIds.length) {
+        const { data: membership } = await (supabaseAdmin as any)
+          .from('business_members')
+          .select('business_id')
+          .eq('business_id', business.id)
+          .in('user_id', memberIds);
+        hasAccess = Boolean(membership?.length);
+      }
+    }
+    if (!hasAccess) {
+      return NextResponse.json({ success: false, error: 'You do not have access to this business.' }, { status: 403 });
     }
 
     // 2. Strict Plan Entitlement Enforcement
@@ -177,7 +203,10 @@ export async function POST(req: NextRequest) {
         const protocol = host.includes('localhost') ? 'http' : 'https';
         const replyRes = await fetch(`${protocol}://${host}/api/google/reviews/reply`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
           body: JSON.stringify({
             businessId: business.id,
             googleReviewId: rev.google_review_id,

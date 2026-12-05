@@ -1,0 +1,65 @@
+{
+  "expo": {
+    "name": "Pixora Admin",
+    "slug": "pixora-admin",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "pixoraadmin",
+    "description": "Owner app for Pixora Funnel: sales, profit, Meta ads, cart recovery and chatbot chats.",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F1F2F0",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true,
+          "faceIDPermission": "Allow Pixora Admin to protect your signed-in session."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#00AD5C"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0B0F0C"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "ios": {
+      "bundleIdentifier": "com.pixora.admin",
+      "buildNumber": "1",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.pixora.admin",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0F0C",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    }
+  }
+}

@@ -2,6 +2,7 @@ import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import type { Business } from '@/types';
 import {
   isBusinessAccessExpired,
+  isDraftBusiness,
   isPaidBusiness,
   resolveBusinessPlanStatus,
 } from './businessAccess';
@@ -29,7 +30,7 @@ export type PublicFunnelResolution = {
   business: Business | null;
   demo: PublicFunnelDemo | null;
   isLocked: boolean;
-  lockReason?: 'demo_expired' | 'trial_expired' | 'revoked' | 'invalid_demo';
+  lockReason?: 'draft' | 'demo_expired' | 'trial_expired' | 'revoked' | 'invalid_demo';
 };
 
 function mapBusinessRow(
@@ -171,24 +172,25 @@ export async function getPublicFunnelResolution(slug: string): Promise<PublicFun
     }
     const entitlement = business || {
       status: 'trial',
-      plan_status: 'trial',
+      plan_status: typedDemo?.status === 'converted' ? 'active' : 'trial',
       trial_expires_at: typedDemo?.expires_at || null,
     };
     const mappedBusiness = mapBusinessRow(business, typedDemo);
-    const isPaid = isPaidBusiness(entitlement);
+    const isPaid = isPaidBusiness(entitlement) || typedDemo?.status === 'converted';
     const demoExpiryMs = typedDemo?.expires_at ? new Date(typedDemo.expires_at).getTime() : Number.NaN;
-    // Every newly-created unpaid demo has a server-issued expiry. Missing or
-    // malformed expiry data is therefore invalid and must not grant preview
-    // access. Paid entitlements bypass this demo clock below.
+    // Every newly-created unpaid demo has a server-issued expiry. Converted/paid
+    // demos and paid entitlements bypass this demo clock.
     const isDemoExpired = Boolean(
-      typedDemo && (!Number.isFinite(demoExpiryMs) || demoExpiryMs <= Date.now()),
+      typedDemo && typedDemo.status !== 'converted' && (!Number.isFinite(demoExpiryMs) || demoExpiryMs <= Date.now()),
     );
     const isTrialExpired = !isPaid && isBusinessAccessExpired(
       entitlement,
       null,
     );
     const isRevoked = typedDemo?.status === 'revoked';
-    const isLocked = isRevoked || (!isPaid && (isDemoExpired || isTrialExpired));
+    // Free preview: an unpaid self-serve page is not public until it is paid for.
+    const isDraft = !isPaid && !typedDemo && isDraftBusiness(entitlement as BusinessEntitlementRow);
+    const isLocked = isRevoked || isDraft || (!isPaid && (isDemoExpired || isTrialExpired));
 
     return {
       business: mappedBusiness,
@@ -196,6 +198,8 @@ export async function getPublicFunnelResolution(slug: string): Promise<PublicFun
       isLocked,
       lockReason: isRevoked
         ? 'revoked'
+        : isDraft
+          ? 'draft'
         : !isPaid && isDemoExpired
           ? 'demo_expired'
           : !isPaid && isTrialExpired

@@ -34,3 +34,16 @@ export async function writeFunnelToNfc(url: string): Promise<void> {
   const reader = new Reader();
   await reader.write({ records: [{ recordType: 'url', data: url }] });
 }
+
+/** Random initial client password generated in the browser with Web Crypto. */
+export function generateBrowserPassword(length = 14): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  const symbols = '!@#$%*?';
+  const bytes = new Uint32Array(length);
+  crypto.getRandomValues(bytes);
+  let out = '';
+  for (let i = 0; i < length - 2; i += 1) out += alphabet[bytes[i] % alphabet.length];
+  out += symbols[bytes[length - 2] % symbols.length];
+  out += String(bytes[length - 1] % 10);
+  return out;
+}

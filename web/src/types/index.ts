@@ -53,7 +53,7 @@ export type Business = {
   ownerName?: string;
   phone?: string;
   email?: string;
-  planStatus?: 'trial' | 'active' | 'expired';
+  planStatus?: 'draft' | 'trial' | 'active' | 'expired';
   trialExpiresAt?: string;
   qrScans?: number;
   reviewsCount?: number;
@@ -204,3 +204,29 @@ export type Analytics = {
   automatedReplies: number;
   automatedRepliesGrowth: number;
 };
+
+/** A Google business listing as used by the dashboard Google connection screens. */
+export interface GoogleBusinessDetails {
+  placeId: string;
+  name: string;
+  category: string;
+  categorySlug: string;
+  address: string;
+  city: string;
+  state?: string;
+  country?: string;
+  phone?: string;
+  website?: string;
+  rating: number;
+  reviewCount: number;
+  openingHours?: string;
+  photoUrl?: string;
+  googleMapsUri?: string;
+  reviewUrl?: string;
+  source?: 'google_live_api' | 'smart_resolver_fallback';
+  menuEnabled: boolean;
+  servicesEnabled: boolean;
+  productsEnabled: boolean;
+  accountId?: string;
+  locationId?: string;
+}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase/server';
 import { MenuItem } from '@/types';
+import { authorizeBusinessRequest } from '@/services/businessAuthorization';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,8 +9,7 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-
 
 async function resolveBusinessId(supabase: any, rawIdOrSlug?: string | null): Promise<string | null> {
   if (!rawIdOrSlug) {
-    const { data: firstBiz } = await supabase.from('businesses').select('id').limit(1).maybeSingle();
-    return firstBiz?.id || null;
+    return null;
   }
 
   if (UUID_REGEX.test(rawIdOrSlug)) {
@@ -25,9 +25,19 @@ async function resolveBusinessId(supabase: any, rawIdOrSlug?: string | null): Pr
 
   if (bizBySlug?.id) return bizBySlug.id;
 
-  // Fallback to first business
-  const { data: fallbackBiz } = await supabase.from('businesses').select('id').limit(1).maybeSingle();
-  return fallbackBiz?.id || null;
+  // Never fall through to another tenant when a client supplied an unknown id/slug.
+  return null;
+}
+
+/** The business that actually owns a menu item (never trust the client's id). */
+async function businessIdForMenuItem(supabase: any, itemId: string): Promise<string | null> {
+  const { data } = await supabase
+    .from('menu_items')
+    .select('menu_id, menus!inner(business_id)')
+    .eq('id', itemId)
+    .maybeSingle();
+  const menus = (data as any)?.menus;
+  return (Array.isArray(menus) ? menus[0]?.business_id : menus?.business_id) || null;
 }
 
 async function ensureActiveMenu(supabase: any, businessId: string) {
@@ -181,6 +191,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Valid business ID required' }, { status: 400 });
     }
 
+    const access = await authorizeBusinessRequest(req, targetBusinessId, { allowSales: true });
+    if (!access.ok) return access.response;
+
     if (!item?.name || !item.name.trim()) {
       return NextResponse.json({ success: false, error: 'Item name is required' }, { status: 400 });
     }
@@ -232,7 +245,23 @@ export async function PUT(req: NextRequest) {
     }
 
     const supabaseAdmin = getSupabaseAdminClient() as any;
-    const targetBusinessId = await resolveBusinessId(supabaseAdmin, businessId || item?.businessId);
+    const requestedBusinessId = await resolveBusinessId(supabaseAdmin, businessId || item?.businessId);
+    const isExistingItem = UUID_REGEX.test(targetItemId);
+    const ownerBusinessId = isExistingItem
+      ? await businessIdForMenuItem(supabaseAdmin, targetItemId)
+      : requestedBusinessId;
+
+    if (!ownerBusinessId) {
+      return NextResponse.json({ success: false, error: isExistingItem ? 'Menu item not found' : 'Valid business ID required' }, { status: isExistingItem ? 404 : 400 });
+    }
+    if (requestedBusinessId && requestedBusinessId !== ownerBusinessId) {
+      return NextResponse.json({ success: false, error: 'Menu item does not belong to this business' }, { status: 403 });
+    }
+
+    const access = await authorizeBusinessRequest(req, ownerBusinessId, { allowSales: true });
+    if (!access.ok) return access.response;
+
+    const targetBusinessId = ownerBusinessId;
 
     let validCategoryId: string | null = null;
     if (targetBusinessId && (item.categoryId || item.categoryName)) {
@@ -253,7 +282,7 @@ export async function PUT(req: NextRequest) {
     if (validCategoryId !== null) updatePayload.category_id = validCategoryId;
 
     // Check if itemId is a valid UUID
-    if (UUID_REGEX.test(targetItemId)) {
+    if (isExistingItem) {
       const { data: updated, error } = await supabaseAdmin
         .from('menu_items')
         .update(updatePayload)
@@ -322,6 +351,13 @@ export async function DELETE(req: NextRequest) {
 
     const supabaseAdmin = getSupabaseAdminClient() as any;
     if (UUID_REGEX.test(itemId)) {
+      const ownerBusinessId = await businessIdForMenuItem(supabaseAdmin, itemId);
+      if (!ownerBusinessId) {
+        return NextResponse.json({ success: false, error: 'Menu item not found' }, { status: 404 });
+      }
+      const access = await authorizeBusinessRequest(req, ownerBusinessId, { allowSales: true });
+      if (!access.ok) return access.response;
+
       const { error } = await supabaseAdmin
         .from('menu_items')
         .delete()

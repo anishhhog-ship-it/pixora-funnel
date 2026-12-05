@@ -30,7 +30,7 @@ import {
 } from '@/components/client-portal/PortalUI';
 
 const QR_TABS = ['Active QR Codes', 'Print Materials', 'Design & Customize'];
-const COLORS = ['#2563EB', '#0B3D2E', '#D4AF37', '#1a1a1a', '#8B5CF6'];
+const COLORS = ['#008044', '#006B38', '#8FCB3A', '#1a1a1a', '#ADDD6B'];
 
 export default function QRCodePage() {
   const [activeTab, setActiveTab] = useState(0);
@@ -272,7 +272,7 @@ export default function QRCodePage() {
       )}
 
       <PortalPageHeader
-        eyebrow="Customer touchpoints"
+        eyebrow="Share and print"
         title="QR Codes"
         description={`Manage live QR touchpoints, print materials, and ${terminology.isFood ? 'menu' : 'catalogue'} routing for your business.`}
       />
@@ -297,7 +297,7 @@ export default function QRCodePage() {
           icon={<LinkIcon />}
           bg="bg-blue-50"
           value={qrs.length.toString()}
-          title="Active QR Touchpoints"
+          title="Active QR codes"
           sub="Provisioned touchpoints"
         />
         <StatCard
@@ -385,7 +385,7 @@ export default function QRCodePage() {
               <div
                 className="w-full rounded-2xl flex flex-col items-center justify-center p-6 mb-4"
                 style={{
-                  background: 'linear-gradient(135deg, #FDFBF7 0%, #f0ece4 100%)',
+                  background: 'linear-gradient(135deg, #F7F8F5 0%, #f0ece4 100%)',
                   border: '1px solid #e8e0d0',
                 }}
               >
@@ -402,11 +402,11 @@ export default function QRCodePage() {
                 <div className="mt-3 text-center">
                   <p
                     className="font-bold text-base text-gray-900"
-                    style={{ fontFamily: "'Playfair Display', serif" }}
+                    style={{ fontFamily: 'var(--font-sans)' }}
                   >
                     {activeBiz?.name || 'Your Business'}
                   </p>
-                  <p className="text-[10px] tracking-widest text-[#D4AF37] uppercase font-semibold">
+                  <p className="text-[10px] tracking-widest text-[#8FCB3A] uppercase font-semibold">
                     {activePreviewQr?.name || activeBiz?.category || 'Local Business'}
                   </p>
                   <p className="text-[10px] text-gray-400 mt-0.5">{activePreviewQr?.location}</p>
@@ -501,7 +501,7 @@ export default function QRCodePage() {
                   </p>
                 </div>
                 <a
-                  href="/products"
+                  href="/dashboard/store"
                   className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold whitespace-nowrap hover:bg-blue-700 transition"
                 >
                   View Stands →

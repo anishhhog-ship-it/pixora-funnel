@@ -10,6 +10,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { readableError } from '@/lib/readableError';
 
 type SalesOrderWithRelations = SalesOrder & { prospect?: { business_name?: string | null } | null; staff?: { full_name?: string | null } | null };
 
@@ -41,7 +42,7 @@ export default function SalesOrdersPage() {
         setOrders(data.orders || []);
       } else setError(data.error || 'Orders could not be loaded.');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Orders could not be loaded.');
+      setError(readableError(e, 'Orders could not be loaded.'));
     } finally {
       setLoading(false);
     }
@@ -81,7 +82,7 @@ export default function SalesOrdersPage() {
          setError(data.error || 'Payment verification failed');
       }
     } catch (e) {
-       setError(e instanceof Error ? e.message : 'Payment verification failed.');
+       setError(readableError(e, 'Payment verification failed.'));
     } finally {
       setUpdating(false);
     }
@@ -101,11 +102,11 @@ export default function SalesOrdersPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <CreditCard className="w-6 h-6 text-[#5356EC]" />
-            <span>Orders &amp; Payment Verification</span>
+            <CreditCard className="w-6 h-6 text-[#008044]" />
+            <span>Orders &amp; payments</span>
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Real commercial transactions, UTR reference tracking, and administrative verification.
+            Payments from your customers, their UTR numbers and whether admin has approved them.
           </p>
         </div>
 
@@ -116,7 +117,7 @@ export default function SalesOrdersPage() {
             placeholder="Search order no, UTR, business..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5356EC] focus:border-[#5356EC]"
+            className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#008044] focus:border-[#008044]"
           />
         </div>
       </div>
@@ -124,15 +125,15 @@ export default function SalesOrdersPage() {
       {error && <div className="flex items-center justify-between rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700"><span>{error}</span><button type="button" onClick={fetchOrders} className="min-h-11 rounded-xl border border-rose-200 bg-white px-3 font-bold">Retry</button></div>}
       {loading ? (
         <div className="py-24 flex items-center justify-center">
-          <div className="w-8 h-8 border-4 border-[#5356EC] border-t-transparent rounded-full animate-spin" />
+          <div className="w-8 h-8 border-4 border-[#008044] border-t-transparent rounded-full animate-spin" />
         </div>
       ) : filteredOrders.length === 0 ? (
         <div className="bg-white border border-slate-200/90 rounded-2xl p-12 text-center space-y-3 shadow-xs">
-          <div className="w-12 h-12 bg-indigo-50 text-[#5356EC] rounded-2xl flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 bg-indigo-50 text-[#008044] rounded-2xl flex items-center justify-center mx-auto">
             <CreditCard className="w-6 h-6" />
           </div>
           <h3 className="font-bold text-slate-900 text-base">
-            {search ? 'No matching orders found' : 'No commercial orders recorded yet'}
+            {search ? 'No matching orders found' : 'No orders yet'}
           </h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
             {search
@@ -185,7 +186,7 @@ export default function SalesOrdersPage() {
                     <td className="py-3.5 px-4 text-slate-600">
                       <p className="font-medium text-slate-800">{ord.payment_method}</p>
                       {ord.transaction_reference ? (
-                        <p className="text-[11px] font-mono text-[#5356EC] font-semibold mt-0.5">
+                        <p className="text-[11px] font-mono text-[#008044] font-semibold mt-0.5">
                           UTR: {ord.transaction_reference}
                         </p>
                       ) : (
@@ -201,7 +202,7 @@ export default function SalesOrdersPage() {
                             : ord.payment_status === 'PENDING_APPROVAL'
                             ? 'bg-amber-50 text-amber-700 border-amber-200'
                             : ord.payment_status === 'PENDING'
-                            ? 'bg-indigo-50 text-[#5356EC] border-indigo-200'
+                            ? 'bg-indigo-50 text-[#008044] border-indigo-200'
                             : 'bg-rose-50 text-rose-700 border-rose-200'
                         }`}
                       >

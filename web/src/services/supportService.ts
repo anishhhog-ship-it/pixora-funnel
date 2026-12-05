@@ -27,20 +27,6 @@ export interface CallbackRequest {
 const TICKETS_STORAGE_KEY = 'pixora_support_tickets';
 const CALLBACKS_STORAGE_KEY = 'pixora_callback_requests';
 
-const DEFAULT_SEED_TICKETS: SupportTicket[] = [
-  {
-    id: 'tkt_101',
-    subject: 'Welcome assistance & QR stand guidance',
-    description: 'Initial onboarding check-in for Google review funnel setup and NFC card instructions.',
-    category: 'qr_stand',
-    status: 'Resolved',
-    priority: 'Normal',
-    adminReply: 'Welcome to Pixora! Your QR codes are live and ready for high-resolution table stand printing.',
-    createdAt: new Date(Date.now() - 3600000 * 24 * 3).toISOString(),
-    updatedAt: new Date(Date.now() - 3600000 * 24 * 2).toISOString(),
-  }
-];
-
 export const supportService = {
   /**
    * Retrieves support tickets for a business
@@ -78,15 +64,13 @@ export const supportService = {
     if (typeof window !== 'undefined') {
       try {
         const stored = localStorage.getItem(TICKETS_STORAGE_KEY);
-        let localList: SupportTicket[] = stored ? JSON.parse(stored) : [];
-
-        if (localList.length === 0 && cloudTickets.length === 0) {
-          localList = DEFAULT_SEED_TICKETS;
-          localStorage.setItem(TICKETS_STORAGE_KEY, JSON.stringify(localList));
-        }
+        const localList: SupportTicket[] = stored ? JSON.parse(stored) : [];
+        const scopedLocalList = businessId
+          ? localList.filter((ticket) => ticket.businessId === businessId)
+          : localList;
 
         const map = new Map<string, SupportTicket>();
-        [...cloudTickets, ...localList].forEach(item => {
+        [...cloudTickets, ...scopedLocalList].forEach(item => {
           if (!map.has(item.id)) {
             map.set(item.id, item);
           }
@@ -98,7 +82,7 @@ export const supportService = {
       } catch (e) {}
     }
 
-    return cloudTickets.length > 0 ? cloudTickets : DEFAULT_SEED_TICKETS;
+    return cloudTickets;
   },
 
   /**
