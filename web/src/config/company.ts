@@ -7,6 +7,12 @@
 export const COMPANY = {
   product: 'Pixora Funnel',
   legalName: 'Pixora Automations',
+  /**
+   * Legal name of the owner, exactly as on the Cashfree account (KYC).
+   * Pixora Automations is the trading name. Cashfree checks that this name is
+   * on the Contact and policy pages.
+   */
+  legalOwner: 'Anish Mitharwal',
   website: 'https://funnel.pixoraautomations.com',
   mainSite: 'https://pixoraautomations.com',
   city: 'Jaipur, Rajasthan, India',
@@ -28,3 +34,6 @@ export const COMPANY = {
 } as const;
 
 export const POLICY_UPDATED = 'December 5, 2026';
+
+/** One line that names the legal owner next to the trading name. */
+export const OPERATED_BY = `${COMPANY.legalName} is owned and operated by ${COMPANY.legalOwner}`;

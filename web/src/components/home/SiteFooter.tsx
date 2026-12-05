@@ -15,7 +15,7 @@ export default function SiteFooter() {
       <div className="pxb-wrap" style={{ paddingTop: 40, paddingBottom: 110, display: 'flex', justifyContent: 'space-between', gap: 36, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 320 }}>
           <PixoraLogo size={32} />
-          <span style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--pxb-mu)' }}>A product of <a href="https://pixoraautomations.com" style={{ color: 'inherit' }}>Pixora Automations</a>, {COMPANY.city}. Founded by {COMPANY.founder.name}.</span>
+          <span style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--pxb-mu)' }}>A product of <a href="https://pixoraautomations.com" style={{ color: 'inherit' }}>Pixora Automations</a>, {COMPANY.city}. Owned and operated by {COMPANY.legalOwner}.</span>
         </div>
         <div style={{ display: 'flex', gap: 44, flexWrap: 'wrap', fontSize: 14.5 }}>
           {col('Product', [['Features', '/#features'], ['Pricing', '/#pricing'], ['FAQ', '/#faq'], ['Get the app', '/download'], ['Log in', '/login'], ['Partner program', '/partner-program']])}

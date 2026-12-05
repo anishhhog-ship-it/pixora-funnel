@@ -54,7 +54,7 @@ export default function AboutPage() {
             <a className="pxa-card" href={COMPANY.whatsapp} target="_blank" rel="noopener noreferrer"><span>💬</span><span><b>WhatsApp</b><small>{COMPANY.phone}</small></span></a>
             <a className="pxa-card" href={`mailto:${COMPANY.email}`}><span>✉️</span><span><b>Email</b><small>{COMPANY.email}</small></span></a>
             <a className="pxa-card" href={COMPANY.phoneHref}><span>📞</span><span><b>Call</b><small>{COMPANY.phone}</small></span></a>
-            <div className="pxa-card"><span>📍</span><span><b>{COMPANY.legalName}</b><small>{COMPANY.address || COMPANY.city}</small></span></div>
+            <div className="pxa-card"><span>📍</span><span><b>{COMPANY.legalName}</b><small>Owned by {COMPANY.legalOwner} · {COMPANY.address || COMPANY.city}</small></span></div>
           </div>
           <div style={{ display: 'flex', justifyContent: 'center', marginTop: 28 }}>
             <Link href="/onboarding" className="pxb-btn pxb-btn-k">Create your free preview<span className="pxb-chip"><ArrowUpRight /></span></Link>

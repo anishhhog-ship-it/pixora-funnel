@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import HomeHeader from '@/components/home/HomeHeader';
 import SiteFooter from '@/components/home/SiteFooter';
-import { COMPANY, POLICY_UPDATED } from '@/config/company';
+import { COMPANY, OPERATED_BY, POLICY_UPDATED } from '@/config/company';
 
 export interface LegalSection {
   title: string;
@@ -24,7 +24,7 @@ export default function LegalPage({ eyebrow, title, intro, sections, showContact
           <span className="pxb-eb">{eyebrow}</span>
           <h1 className="pxl-h1">{title}</h1>
           <p className="pxl-intro">{intro}</p>
-          <p className="pxl-meta">Last updated {POLICY_UPDATED} · {COMPANY.legalName}</p>
+          <p className="pxl-meta">Last updated {POLICY_UPDATED} · {OPERATED_BY}.</p>
         </header>
 
         <nav className="pxl-toc" aria-label="On this page">
@@ -41,7 +41,7 @@ export default function LegalPage({ eyebrow, title, intro, sections, showContact
         {showContact && (
           <aside className="pxl-contact">
             <b>Questions?</b>
-            <p>{COMPANY.legalName}, {COMPANY.city}{COMPANY.address ? ` · ${COMPANY.address}` : ''}</p>
+            <p>{COMPANY.legalName} (owner: {COMPANY.legalOwner}), {COMPANY.city}{COMPANY.address ? ` · ${COMPANY.address}` : ''}</p>
             <div>
               <a href={COMPANY.phoneHref}>{COMPANY.phone}</a>
               <a href={COMPANY.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a>

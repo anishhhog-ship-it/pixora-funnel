@@ -15,7 +15,7 @@ export default function TermsOfServicePage() {
     <LegalPage
       eyebrow="Service agreement"
       title="Terms of Service"
-      intro={<>Please read these terms before using <strong>{COMPANY.product}</strong> or any hardware provided by <strong>{COMPANY.legalName}</strong>.</>}
+      intro={<>Please read these terms before using <strong>{COMPANY.product}</strong> or any hardware provided by <strong>{COMPANY.legalName}</strong>, a business owned and operated by <strong>{COMPANY.legalOwner}</strong> (&ldquo;we&rdquo;, &ldquo;us&rdquo;).</>}
       sections={[
         {
           title: 'Acceptance of terms',
